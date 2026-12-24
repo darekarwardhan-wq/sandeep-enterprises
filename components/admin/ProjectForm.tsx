@@ -1,18 +1,46 @@
 "use client";
 
-import { useState } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type DragEvent,
+  type FormEvent,
+} from "react";
 import { useRouter } from "next/navigation";
+import {
+  CheckCircle2,
+  ImagePlus,
+  Loader2,
+  MapPin,
+  Plus,
+  UploadCloud,
+  X,
+} from "lucide-react";
+
 import { createClient } from "../../lib/supabase/client";
 
-interface UploadedPhoto {
-  id: number;
-  storage_path: string;
-  url: string;
+interface SelectedProjectPhoto {
+  id: string;
+  file: File;
+  previewUrl: string;
 }
+
+const MAX_FILE_SIZE = 5 * 1024 * 1024;
+
+const ALLOWED_IMAGE_TYPES = [
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+];
 
 export default function ProjectForm() {
   const router = useRouter();
-  const supabase = createClient();
+  const [supabase] = useState(() => createClient());
+
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const previewUrlsRef = useRef<string[]>([]);
 
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState("");
@@ -20,680 +48,645 @@ export default function ProjectForm() {
   const [year, setYear] = useState("");
   const [description, setDescription] = useState("");
 
-  const [projectId, setProjectId] = useState<number | null>(null);
+  const [selectedPhotos, setSelectedPhotos] = useState<
+    SelectedProjectPhoto[]
+  >([]);
+  const [coverPhotoId, setCoverPhotoId] = useState<string | null>(null);
 
-  const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
-  const [uploadedPhotos, setUploadedPhotos] = useState<UploadedPhoto[]>([]);
-
+  const [isDragging, setIsDragging] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [uploading, setUploading] = useState(false);
-
-  const [success, setSuccess] = useState("");
   const [error, setError] = useState("");
 
-  /*
-   * ============================================================
-   * CREATE PROJECT
-   * ============================================================
-   */
+  useEffect(() => {
+    return () => {
+      previewUrlsRef.current.forEach((url) =>
+        URL.revokeObjectURL(url)
+      );
+      previewUrlsRef.current = [];
+    };
+  }, []);
 
-  async function handleSubmit(
-    event: React.FormEvent<HTMLFormElement>
-  ) {
-    event.preventDefault();
-
-    setLoading(true);
-    setSuccess("");
+  function addFiles(files: File[]) {
     setError("");
 
-    const { data, error: insertError } = await supabase
-      .from("projects")
-      .insert({
-        title: title.trim(),
-        category: category.trim(),
-        location: location.trim() || null,
-        year: year ? Number(year) : null,
-        description: description.trim() || null,
-      })
-      .select("id")
-      .single();
+    const accepted: SelectedProjectPhoto[] = [];
+    const rejected: string[] = [];
 
-    if (insertError || !data) {
-      console.error("Project insert error:", insertError);
+    for (const file of files) {
+      if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
+        rejected.push(`${file.name}: unsupported file type`);
+        continue;
+      }
 
-      setError(
-        "Unable to create the project. Please check your details and try again."
-      );
+      if (file.size > MAX_FILE_SIZE) {
+        rejected.push(`${file.name}: larger than 5 MB`);
+        continue;
+      }
 
-      setLoading(false);
-      return;
+      const previewUrl = URL.createObjectURL(file);
+      previewUrlsRef.current.push(previewUrl);
+
+      accepted.push({
+        id: crypto.randomUUID(),
+        file,
+        previewUrl,
+      });
     }
 
-    /*
-     * Store the newly created project ID.
-     *
-     * Photos uploaded below will belong ONLY to this project.
-     */
+    if (accepted.length > 0) {
+      if (selectedPhotos.length === 0 && !coverPhotoId) {
+        setCoverPhotoId(accepted[0].id);
+      }
 
-    setProjectId(data.id);
+      setSelectedPhotos((current) => [...current, ...accepted]);
+    }
 
-    setTitle("");
-    setCategory("");
-    setLocation("");
-    setYear("");
-    setDescription("");
+    if (rejected.length > 0) {
+      setError(
+        `Some images were not added. ${rejected.join(
+          "; "
+        )}. Use JPG, PNG or WebP images up to 5 MB each.`
+      );
+    }
+  }
 
-    setSuccess(
-      "Project created successfully. You can now upload photos for this project."
+  function handleFileSelect(event: ChangeEvent<HTMLInputElement>) {
+    addFiles(Array.from(event.target.files ?? []));
+    event.target.value = "";
+  }
+
+  function handleDragOver(event: DragEvent<HTMLDivElement>) {
+    event.preventDefault();
+    event.stopPropagation();
+    setIsDragging(true);
+  }
+
+  function handleDragLeave(event: DragEvent<HTMLDivElement>) {
+    event.preventDefault();
+    event.stopPropagation();
+
+    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+      setIsDragging(false);
+    }
+  }
+
+  function handleDrop(event: DragEvent<HTMLDivElement>) {
+    event.preventDefault();
+    event.stopPropagation();
+    setIsDragging(false);
+
+    addFiles(Array.from(event.dataTransfer.files ?? []));
+  }
+
+  function removePhoto(photoId: string) {
+    const photo = selectedPhotos.find((item) => item.id === photoId);
+
+    if (photo) {
+      URL.revokeObjectURL(photo.previewUrl);
+
+      previewUrlsRef.current = previewUrlsRef.current.filter(
+        (url) => url !== photo.previewUrl
+      );
+    }
+
+    const remaining = selectedPhotos.filter(
+      (item) => item.id !== photoId
     );
 
-    setLoading(false);
+    setSelectedPhotos(remaining);
 
-    router.refresh();
-  }
-
-  /*
-   * ============================================================
-   * SELECT PHOTOS
-   * ============================================================
-   */
-
-  function handleFileSelect(
-    event: React.ChangeEvent<HTMLInputElement>
-  ) {
-    const files = Array.from(event.target.files ?? []);
-
-    const validFiles = files.filter((file) => {
-      const validType = [
-        "image/jpeg",
-        "image/png",
-        "image/webp",
-      ].includes(file.type);
-
-      const validSize = file.size <= 5 * 1024 * 1024;
-
-      return validType && validSize;
-    });
-
-    setSelectedFiles(validFiles);
-
-    setError("");
-
-    if (files.length !== validFiles.length) {
-      setError(
-        "Some files were skipped. Only JPG, PNG and WEBP images up to 5 MB are allowed."
-      );
+    if (coverPhotoId === photoId) {
+      setCoverPhotoId(remaining[0]?.id ?? null);
     }
   }
 
-  /*
-   * ============================================================
-   * UPLOAD PHOTOS
-   * ============================================================
-   */
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
 
-  async function handleUploadPhotos() {
-    if (!projectId) {
-      setError("Please create the project first.");
-      return;
-    }
+    if (loading) return;
 
-    if (selectedFiles.length === 0) {
-      setError("Please select at least one photo.");
-      return;
-    }
-
-    setUploading(true);
+    setLoading(true);
     setError("");
-    setSuccess("");
 
-    const newPhotos: UploadedPhoto[] = [];
+    const uploadedStoragePaths: string[] = [];
+    let createdProjectId: number | null = null;
 
     try {
-      for (const file of selectedFiles) {
-        const safeFileName = file.name
+      // 1. Create project record.
+      const { data: project, error: projectError } = await supabase
+        .from("projects")
+        .insert({
+          title: title.trim(),
+          category: category.trim(),
+          location: location.trim() || null,
+          year: year ? Number(year) : null,
+          description: description.trim() || null,
+        })
+        .select("id")
+        .single();
+
+      if (projectError || !project) {
+        throw new Error(
+          projectError?.message || "Unable to create the project."
+        );
+      }
+
+      createdProjectId = project.id;
+
+      // 2. Upload selected photos.
+      const uploadedRecords: Array<{
+        project_id: number;
+        storage_path: string;
+      }> = [];
+
+      const uploadedPhotoIds = new Map<string, number>();
+
+      for (const photo of selectedPhotos) {
+        const safeFileName = photo.file.name
           .replace(/[^a-zA-Z0-9.-]/g, "-")
           .toLowerCase();
 
-        const storagePath = `projects/${projectId}/${crypto.randomUUID()}-${safeFileName}`;
-
-        /*
-         * Upload image to Supabase Storage
-         */
+        const storagePath =
+          `projects/${project.id}/${crypto.randomUUID()}-${safeFileName}`;
 
         const { error: uploadError } = await supabase.storage
           .from("project-images")
-          .upload(storagePath, file, {
+          .upload(storagePath, photo.file, {
             cacheControl: "3600",
             upsert: false,
-            contentType: file.type,
+            contentType: photo.file.type,
           });
 
         if (uploadError) {
-          console.error("Photo upload error:", uploadError);
           throw new Error(
-            `Unable to upload ${file.name}.`
+            `Unable to upload "${photo.file.name}": ${uploadError.message}`
           );
         }
 
-        /*
-         * Save image information in project_images
-         */
+        uploadedStoragePaths.push(storagePath);
 
-        const { data: imageData, error: imageInsertError } =
-          await supabase
-            .from("project_images")
-            .insert({
-              project_id: projectId,
-              storage_path: storagePath,
-            })
-            .select("id, storage_path")
-            .single();
-
-        if (imageInsertError || !imageData) {
-          console.error(
-            "Project image database error:",
-            imageInsertError
-          );
-
-          /*
-           * Remove uploaded file if database insert fails.
-           */
-
-          await supabase.storage
-            .from("project-images")
-            .remove([storagePath]);
-
-          throw new Error(
-            `Unable to save ${file.name} to the project.`
-          );
-        }
-
-        const {
-          data: { publicUrl },
-        } = supabase.storage
-          .from("project-images")
-          .getPublicUrl(storagePath);
-
-        newPhotos.push({
-          id: imageData.id,
-          storage_path: imageData.storage_path,
-          url: publicUrl,
+        uploadedRecords.push({
+          project_id: project.id,
+          storage_path: storagePath,
         });
       }
 
-      /*
-       * Add newly uploaded photos to the UI.
-       */
+      // 3. Save image records.
+      if (uploadedRecords.length > 0) {
+        const { data: insertedImages, error: imagesError } =
+          await supabase
+            .from("project_images")
+            .insert(uploadedRecords)
+            .select("id, storage_path");
 
-      setUploadedPhotos((previous) => [
-        ...previous,
-        ...newPhotos,
-      ]);
+        if (imagesError || !insertedImages) {
+          throw new Error(
+            imagesError?.message ||
+              "Unable to save project image records."
+          );
+        }
 
-      /*
-       * If this is the first photo uploaded for the project,
-       * automatically make it the cover photo.
-       */
+        for (let index = 0; index < selectedPhotos.length; index += 1) {
+          const selectedPhoto = selectedPhotos[index];
+          const uploadedRecord = uploadedRecords[index];
 
-      if (uploadedPhotos.length === 0 && newPhotos.length > 0) {
-        const firstPhoto = newPhotos[0];
+          const insertedRecord = insertedImages.find(
+            (item) =>
+              item.storage_path === uploadedRecord.storage_path
+          );
 
-        const { error: coverError } = await supabase
-          .from("projects")
-          .update({
-            cover_image_id: firstPhoto.id,
-          })
-          .eq("id", projectId);
+          if (insertedRecord) {
+            uploadedPhotoIds.set(
+              selectedPhoto.id,
+              insertedRecord.id
+            );
+          }
+        }
 
-        if (coverError) {
+        // 4. Set cover photo.
+        const chosenCoverId =
+          coverPhotoId && uploadedPhotoIds.has(coverPhotoId)
+            ? uploadedPhotoIds.get(coverPhotoId)
+            : insertedImages[0]?.id;
+
+        if (chosenCoverId) {
+          const { error: coverError } = await supabase
+            .from("projects")
+            .update({ cover_image_id: chosenCoverId })
+            .eq("id", project.id);
+
+          if (coverError) {
+            throw new Error(
+              `Project was created, but the cover image could not be set: ${coverError.message}`
+            );
+          }
+        }
+      }
+
+      // 5. Cleanup previews and navigate to project management.
+      selectedPhotos.forEach((photo) => {
+        URL.revokeObjectURL(photo.previewUrl);
+      });
+
+      previewUrlsRef.current = [];
+
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+
+      router.push("/admin/projects");
+      router.refresh();
+    } catch (submitError) {
+      console.error("Project creation error:", submitError);
+
+      // Cleanup uploaded files.
+      if (uploadedStoragePaths.length > 0) {
+        const { error: storageCleanupError } = await supabase.storage
+          .from("project-images")
+          .remove(uploadedStoragePaths);
+
+        if (storageCleanupError) {
           console.error(
-            "Cover photo update error:",
-            coverError
+            "Project image cleanup error:",
+            storageCleanupError
           );
         }
       }
 
-      setSelectedFiles([]);
+      // Cleanup project record.
+      if (createdProjectId !== null) {
+        const { error: projectCleanupError } = await supabase
+          .from("projects")
+          .delete()
+          .eq("id", createdProjectId);
 
-      /*
-       * Reset file input.
-       */
-
-      const fileInput = document.getElementById(
-        "project-photo-upload"
-      ) as HTMLInputElement | null;
-
-      if (fileInput) {
-        fileInput.value = "";
+        if (projectCleanupError) {
+          console.error(
+            "Project cleanup error:",
+            projectCleanupError
+          );
+        }
       }
 
-      setSuccess(
-        `${newPhotos.length} photo${
-          newPhotos.length > 1 ? "s" : ""
-        } uploaded successfully.`
-      );
-
-      router.refresh();
-    } catch (uploadError) {
-      console.error(uploadError);
-
       setError(
-        uploadError instanceof Error
-          ? uploadError.message
-          : "Unable to upload photos."
+        submitError instanceof Error
+          ? submitError.message
+          : "Something went wrong while creating the project."
       );
     } finally {
-      setUploading(false);
+      setLoading(false);
     }
-  }
-
-  /*
-   * ============================================================
-   * SET COVER PHOTO
-   * ============================================================
-   */
-
-  async function setCoverPhoto(imageId: number) {
-    if (!projectId) return;
-
-    setError("");
-    setSuccess("");
-
-    const { error: coverError } = await supabase
-      .from("projects")
-      .update({
-        cover_image_id: imageId,
-      })
-      .eq("id", projectId);
-
-    if (coverError) {
-      console.error("Cover photo error:", coverError);
-
-      setError(
-        "Unable to set the cover photo. Please try again."
-      );
-
-      return;
-    }
-
-    setSuccess("Cover photo updated successfully.");
-
-    router.refresh();
   }
 
   return (
-    <div>
-      {/* ========================================================
-          ADD PROJECT FORM
-      ======================================================== */}
+    <form onSubmit={handleSubmit} className="w-full">
+      {/* PROJECT DETAILS */}
+      <section>
+        <div className="mb-3 flex items-center gap-2">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-orange-50 text-orange-600">
+            <MapPin className="h-4 w-4" />
+          </div>
 
-      <form onSubmit={handleSubmit}>
-        <div className="grid gap-6 md:grid-cols-2">
+          <h3 className="text-sm font-black text-slate-900">
+            Project Details
+          </h3>
+        </div>
 
+        <div className="grid gap-x-5 gap-y-3 md:grid-cols-2">
           {/* PROJECT NAME */}
-
           <div>
-            <label className="text-xs font-bold uppercase tracking-[0.15em] text-gray-600">
-              Project Name
+            <label
+              htmlFor="project-title"
+              className="text-xs font-bold uppercase tracking-wider text-slate-600"
+            >
+              Project Name <span className="text-orange-500">*</span>
             </label>
 
             <input
+              id="project-title"
               type="text"
               required
+              maxLength={150}
               value={title}
-              onChange={(e) => setTitle(e.target.value)}
+              onChange={(event) => setTitle(event.target.value)}
               placeholder="Industrial Shed Fabrication"
-              className="mt-3 w-full rounded-xl border border-black/10 bg-white px-4 py-3.5 text-sm text-gray-900 shadow-sm outline-none transition placeholder:text-gray-400 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/10"
+              disabled={loading}
+              className="mt-1.5 h-11 w-full rounded-lg border border-slate-200 bg-white px-3.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-orange-400 focus:ring-2 focus:ring-orange-50 disabled:bg-slate-50"
             />
           </div>
 
           {/* WORK TYPE */}
-
           <div>
-            <label className="text-xs font-bold uppercase tracking-[0.15em] text-gray-600">
-              Work Type
+            <label
+              htmlFor="project-category"
+              className="text-xs font-bold uppercase tracking-wider text-slate-600"
+            >
+              Work Type <span className="text-orange-500">*</span>
             </label>
 
             <select
+              id="project-category"
               required
               value={category}
-              onChange={(e) => setCategory(e.target.value)}
-              className="mt-3 w-full rounded-xl border border-black/10 bg-white px-4 py-3.5 text-sm text-gray-900 shadow-sm outline-none transition focus:border-orange-500 focus:ring-2 focus:ring-orange-500/10"
+              onChange={(event) => setCategory(event.target.value)}
+              disabled={loading}
+              className="mt-1.5 h-11 w-full rounded-lg border border-slate-200 bg-white px-3.5 text-sm text-slate-900 outline-none transition focus:border-orange-400 focus:ring-2 focus:ring-orange-50 disabled:bg-slate-50"
             >
-              <option value="">
-                Select work type
-              </option>
-
+              <option value="">Select work type</option>
               <option value="Structural Steel Fabrication">
                 Structural Steel Fabrication
               </option>
-
-              <option value="Industrial Shed">
-                Industrial Shed
-              </option>
-
-              <option value="Steel Erection">
-                Steel Erection
-              </option>
-
-              <option value="MS Fabrication">
-                MS Fabrication
-              </option>
-
+              <option value="Industrial Shed">Industrial Shed</option>
+              <option value="Steel Erection">Steel Erection</option>
+              <option value="MS Fabrication">MS Fabrication</option>
               <option value="Staircases & Handrails">
                 Staircases & Handrails
               </option>
-
               <option value="Platforms & Structures">
                 Platforms & Structures
               </option>
-
               <option value="Machinery Structures">
                 Machinery Structures
               </option>
-
               <option value="Repair & Modification">
                 Repair & Modification
               </option>
-
-              <option value="Custom Work">
-                Custom Work
-              </option>
+              <option value="Custom Work">Custom Work</option>
             </select>
           </div>
 
           {/* LOCATION */}
-
           <div>
-            <label className="text-xs font-bold uppercase tracking-[0.15em] text-gray-600">
+            <label
+              htmlFor="project-location"
+              className="text-xs font-bold uppercase tracking-wider text-slate-600"
+            >
               Location
             </label>
 
             <input
+              id="project-location"
               type="text"
               value={location}
-              onChange={(e) => setLocation(e.target.value)}
+              onChange={(event) => setLocation(event.target.value)}
               placeholder="Sanaswadi, Pune"
-              className="mt-3 w-full rounded-xl border border-black/10 bg-white px-4 py-3.5 text-sm text-gray-900 shadow-sm outline-none transition placeholder:text-gray-400 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/10"
+              disabled={loading}
+              className="mt-1.5 h-11 w-full rounded-lg border border-slate-200 bg-white px-3.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-orange-400 focus:ring-2 focus:ring-orange-50 disabled:bg-slate-50"
             />
           </div>
 
           {/* YEAR */}
-
           <div>
-            <label className="text-xs font-bold uppercase tracking-[0.15em] text-gray-600">
+            <label
+              htmlFor="project-year"
+              className="text-xs font-bold uppercase tracking-wider text-slate-600"
+            >
               Year
             </label>
 
             <input
+              id="project-year"
               type="number"
               min="2000"
               max="2100"
               value={year}
-              onChange={(e) => setYear(e.target.value)}
+              onChange={(event) => setYear(event.target.value)}
               placeholder="2026"
-              className="mt-3 w-full rounded-xl border border-black/10 bg-white px-4 py-3.5 text-sm text-gray-900 shadow-sm outline-none transition placeholder:text-gray-400 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/10"
+              disabled={loading}
+              className="mt-1.5 h-11 w-full rounded-lg border border-slate-200 bg-white px-3.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-orange-400 focus:ring-2 focus:ring-orange-50 disabled:bg-slate-50"
             />
           </div>
         </div>
 
         {/* DESCRIPTION */}
+        <div className="mt-3">
+          <div className="mb-1.5 flex items-center justify-between">
+            <label
+              htmlFor="project-description"
+              className="text-xs font-bold uppercase tracking-wider text-slate-600"
+            >
+              Description
+            </label>
 
-        <div className="mt-6">
-          <label className="text-xs font-bold uppercase tracking-[0.15em] text-gray-600">
-            Description
-          </label>
+            <span className="text-[10px] text-slate-400">
+              {description.length}/2000
+            </span>
+          </div>
 
           <textarea
-            rows={5}
+            id="project-description"
+            rows={2}
+            maxLength={2000}
             value={description}
-            onChange={(e) => setDescription(e.target.value)}
+            onChange={(event) => setDescription(event.target.value)}
             placeholder="Describe the fabrication or erection work..."
-            className="mt-3 w-full resize-none rounded-xl border border-black/10 bg-white px-4 py-3.5 text-sm leading-7 text-gray-900 shadow-sm outline-none transition placeholder:text-gray-400 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/10"
+            disabled={loading}
+            className="min-h-20 w-full resize-y rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-sm leading-5 text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-orange-400 focus:ring-2 focus:ring-orange-50 disabled:bg-slate-50"
           />
         </div>
+      </section>
 
-        {/* CREATE PROJECT */}
+      {/* PROJECT PHOTOS */}
+      <section className="mt-5 border-t border-slate-100 pt-4">
+        <div className="mb-3 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-[10px] font-black uppercase tracking-widest text-orange-500">
+              Project Gallery
+            </p>
 
-        <button
-          type="submit"
-          disabled={loading || !!projectId}
-          className="mt-6 rounded-full bg-orange-500 px-7 py-3.5 text-sm font-bold text-black shadow-sm transition hover:bg-orange-400 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {loading
-            ? "Creating Project..."
-            : projectId
-            ? "Project Created ✓"
-            : "Add Project →"}
-        </button>
-      </form>
+            <h3 className="mt-0.5 text-base font-black text-slate-950">
+              Add Project Photos
+            </h3>
 
-      {/* ========================================================
-          SUCCESS / ERROR
-      ======================================================== */}
+            <p className="mt-0.5 text-xs text-slate-500">
+              Upload multiple photographs and choose a cover photo.
+            </p>
+          </div>
 
-      {success && (
-        <div className="mt-6 rounded-xl border border-green-200 bg-green-50 p-4 text-sm font-medium text-green-700">
-          {success}
+          <span className="w-fit rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-600">
+            {selectedPhotos.length} selected
+          </span>
         </div>
-      )}
 
+        <input
+          ref={fileInputRef}
+          id="new-project-photos"
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          multiple
+          onChange={handleFileSelect}
+          disabled={loading}
+          className="hidden"
+        />
+
+        {/* COMPACT DRAG AND DROP AREA */}
+        <div
+          onDragOver={handleDragOver}
+          onDragLeave={handleDragLeave}
+          onDrop={handleDrop}
+          onClick={() => {
+            if (!loading) fileInputRef.current?.click();
+          }}
+          className={`flex min-h-[110px] cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed px-4 py-4 text-center transition ${
+            isDragging
+              ? "border-orange-500 bg-orange-50 ring-4 ring-orange-100"
+              : "border-slate-200 bg-slate-50/70 hover:border-orange-300 hover:bg-orange-50/40"
+          } ${loading ? "cursor-not-allowed opacity-60" : ""}`}
+        >
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-orange-100 text-orange-600">
+            <UploadCloud className="h-5 w-5" />
+          </div>
+
+          <p className="mt-2 text-sm font-bold text-slate-800">
+            {isDragging
+              ? "Drop your project photos here"
+              : "Drag and drop project photos here"}
+          </p>
+
+          <p className="mt-0.5 text-xs text-slate-500">
+            or click to browse your device
+          </p>
+
+          <p className="mt-2 text-[10px] font-medium text-slate-400">
+            JPG, PNG or WebP · Maximum 5 MB per image
+          </p>
+        </div>
+
+        {/* SELECTED PHOTOS */}
+        {selectedPhotos.length > 0 && (
+          <div className="mt-3">
+            <div className="mb-2 flex items-center justify-between gap-3">
+              <p className="text-xs font-bold text-slate-700">
+                Selected photographs
+              </p>
+
+              <p className="text-[10px] text-slate-400">
+                Select one as the cover
+              </p>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+              {selectedPhotos.map((photo, index) => {
+                const isCover = coverPhotoId === photo.id;
+
+                return (
+                  <div
+                    key={photo.id}
+                    className={`overflow-hidden rounded-xl border bg-white transition ${
+                      isCover
+                        ? "border-orange-400 ring-2 ring-orange-100"
+                        : "border-slate-200"
+                    }`}
+                  >
+                    <div className="relative aspect-[4/3] bg-slate-100">
+                      <img
+                        src={photo.previewUrl}
+                        alt={`Selected project photo ${index + 1}`}
+                        className="h-full w-full object-cover"
+                      />
+
+                      {isCover && (
+                        <span className="absolute left-2 top-2 rounded-full bg-orange-500 px-2 py-1 text-[9px] font-black uppercase tracking-wider text-white shadow">
+                          Cover
+                        </span>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={() => removePhoto(photo.id)}
+                        disabled={loading}
+                        aria-label={`Remove ${photo.file.name}`}
+                        className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-white text-red-500 shadow transition hover:bg-red-50 disabled:opacity-50"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+
+                    <div className="p-2.5">
+                      <p className="truncate text-xs font-bold text-slate-800">
+                        {photo.file.name}
+                      </p>
+
+                      <p className="mt-0.5 text-[10px] text-slate-400">
+                        {(photo.file.size / 1024 / 1024).toFixed(2)} MB
+                      </p>
+
+                      <button
+                        type="button"
+                        onClick={() => setCoverPhotoId(photo.id)}
+                        disabled={loading || isCover}
+                        className={`mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-[11px] font-bold transition ${
+                          isCover
+                            ? "bg-orange-50 text-orange-700"
+                            : "border border-slate-200 text-slate-600 hover:border-orange-200 hover:bg-orange-50 hover:text-orange-700"
+                        } disabled:cursor-default`}
+                      >
+                        {isCover ? (
+                          <>
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                            Selected as Cover
+                          </>
+                        ) : (
+                          "Set as Cover"
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={loading}
+              className="mt-3 inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-600 transition hover:border-orange-200 hover:bg-orange-50 hover:text-orange-700 disabled:opacity-50"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Add More Photos
+            </button>
+          </div>
+        )}
+      </section>
+
+      {/* ERROR MESSAGE */}
       {error && (
-        <div className="mt-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm font-medium text-red-700">
+        <div
+          role="alert"
+          className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm leading-5 text-red-700"
+        >
           {error}
         </div>
       )}
 
-      {/* ========================================================
-          PROJECT PHOTO UPLOAD
-      ======================================================== */}
+      {/* SUBMIT */}
+      <div className="mt-5 flex flex-col-reverse gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-xs leading-5 text-slate-400">
+          {selectedPhotos.length === 0
+            ? "You can create a project without photos and add them later."
+            : `${selectedPhotos.length} photo${
+                selectedPhotos.length === 1 ? "" : "s"
+              } will be uploaded with this project.`}
+        </p>
 
-      {projectId && (
-        <section className="mt-10 overflow-hidden rounded-2xl border border-black/10 bg-gray-50">
-
-          {/* HEADER */}
-
-          <div className="border-b border-black/10 bg-white px-6 py-5">
-            <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-              <div>
-                <p className="text-xs font-black uppercase tracking-[0.2em] text-orange-500">
-                  Project Photos
-                </p>
-
-                <h3 className="mt-1 text-xl font-black text-gray-950">
-                  Upload Photos
-                </h3>
-
-                <p className="mt-1 text-sm text-gray-500">
-                  Upload photos belonging to this project and choose
-                  one as the cover photo.
-                </p>
-              </div>
-
-              <div className="rounded-full bg-orange-50 px-4 py-2 text-xs font-bold text-orange-600">
-                Project #{projectId}
-              </div>
-            </div>
-          </div>
-
-          <div className="p-6">
-
-            {/* UPLOAD AREA */}
-
-            <div className="rounded-2xl border-2 border-dashed border-black/10 bg-white p-6">
-
-              <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
-
-                <div className="flex-1">
-                  <label
-                    htmlFor="project-photo-upload"
-                    className="flex min-h-14 cursor-pointer items-center rounded-xl border border-black/10 bg-white px-4 py-3 transition hover:border-orange-500"
-                  >
-                    <span className="rounded-lg bg-orange-500 px-5 py-2.5 text-sm font-bold text-black">
-                      Choose Photos
-                    </span>
-
-                    <span className="ml-4 truncate text-sm text-gray-500">
-                      {selectedFiles.length > 0
-                        ? `${selectedFiles.length} photo${
-                            selectedFiles.length > 1
-                              ? "s"
-                              : ""
-                          } selected`
-                        : "Select photos for this project"}
-                    </span>
-                  </label>
-
-                  <input
-                    id="project-photo-upload"
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    multiple
-                    onChange={handleFileSelect}
-                    className="hidden"
-                  />
-
-                  <p className="mt-3 text-xs text-gray-500">
-                    JPG, PNG, WEBP • Maximum 5 MB per image
-                  </p>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={handleUploadPhotos}
-                  disabled={
-                    uploading || selectedFiles.length === 0
-                  }
-                  className="rounded-full bg-orange-500 px-7 py-3.5 text-sm font-bold text-black transition hover:bg-orange-400 disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  {uploading
-                    ? "Uploading..."
-                    : "Upload Photos →"}
-                </button>
-              </div>
-
-              {/* SELECTED FILES */}
-
-              {selectedFiles.length > 0 && (
-                <div className="mt-5 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                  {selectedFiles.map((file, index) => (
-                    <div
-                      key={`${file.name}-${index}`}
-                      className="flex items-center gap-3 rounded-xl bg-gray-50 px-4 py-3"
-                    >
-                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-orange-100 text-sm">
-                        📷
-                      </div>
-
-                      <div className="min-w-0">
-                        <p className="truncate text-xs font-semibold text-gray-800">
-                          {file.name}
-                        </p>
-
-                        <p className="text-[10px] text-gray-500">
-                          {(file.size / 1024 / 1024).toFixed(2)} MB
-                        </p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* ==================================================
-                UPLOADED PHOTOS
-            ================================================== */}
-
-            {uploadedPhotos.length > 0 && (
-              <div className="mt-8">
-
-                <div className="mb-4 flex items-center justify-between">
-                  <div>
-                    <p className="text-xs font-black uppercase tracking-[0.18em] text-gray-500">
-                      Uploaded Photos
-                    </p>
-
-                    <p className="mt-1 text-sm text-gray-500">
-                      Select one photo as the project cover.
-                    </p>
-                  </div>
-
-                  <span className="rounded-full bg-gray-100 px-3 py-2 text-xs font-bold text-gray-600">
-                    {uploadedPhotos.length}{" "}
-                    {uploadedPhotos.length === 1
-                      ? "Photo"
-                      : "Photos"}
-                  </span>
-                </div>
-
-                <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-
-                  {uploadedPhotos.map((photo) => (
-                    <div
-                      key={photo.id}
-                      className="overflow-hidden rounded-2xl border border-black/10 bg-white shadow-sm"
-                    >
-
-                      {/* IMAGE */}
-
-                      <div className="relative aspect-[4/3] overflow-hidden bg-gray-100">
-                        <img
-                          src={photo.url}
-                          alt="Project photo"
-                          className="h-full w-full object-cover"
-                        />
-                      </div>
-
-                      {/* ACTION */}
-
-                      <div className="p-4">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setCoverPhoto(photo.id)
-                          }
-                          className="w-full rounded-xl border border-orange-200 bg-orange-50 px-4 py-3 text-sm font-bold text-orange-600 transition hover:bg-orange-100"
-                        >
-                          ★ Set as Cover Photo
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-
-                </div>
-              </div>
-            )}
-
-            {/* INFORMATION */}
-
-            <div className="mt-6 rounded-xl border border-orange-100 bg-orange-50 p-4">
-              <p className="text-sm font-bold text-gray-900">
-                How project photos work
-              </p>
-
-              <ul className="mt-2 space-y-1 text-xs leading-6 text-gray-600">
-                <li>
-                  • Upload multiple photos belonging to this project.
-                </li>
-
-                <li>
-                  • One photo can be selected as the Cover Photo.
-                </li>
-
-                <li>
-                  • The Cover Photo is displayed first on the public
-                  website.
-                </li>
-
-                <li>
-                  • Other photos remain available under More Photos.
-                </li>
-              </ul>
-            </div>
-          </div>
-        </section>
-      )}
-    </div>
+        <button
+          type="submit"
+          disabled={loading}
+          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-orange-500 px-6 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-orange-600 hover:shadow-md disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {loading ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" />
+              Creating Project...
+            </>
+          ) : (
+            <>
+              <ImagePlus className="h-4 w-4" />
+              Create Project
+            </>
+          )}
+        </button>
+      </div>
+    </form>
   );
 }

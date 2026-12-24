@@ -5,42 +5,34 @@ import {
   MapPin,
   Pencil,
   Plus,
-  Upload,
   XCircle,
   Images,
   BriefcaseBusiness,
 } from "lucide-react";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { createClient } from "@/lib/supabase/server";
 
 import AdminSidebar from "../../../components/admin/AdminSidebar";
 import AdminMobileNav from "../../../components/admin/AdminMobileNav";
-import ProjectForm from "../../../components/admin/ProjectForm";
 import ProjectDeleteButton from "../../../components/admin/ProjectDeleteButton";
-import ProjectImageUpload from "../../../components/admin/ProjectImageUpload";
 import ProjectImageDeleteButton from "@/components/admin/ProjectImageDeleteButton";
 import ProjectCoverButton from "@/components/admin/ProjectCoverButton";
 
 export default async function AdminProjectsPage() {
   const supabase = await createClient();
 
-  // ============================================================
   // AUTHENTICATION
-  // ============================================================
-
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
-  if (!user) {
+  if (!user || user.email?.toLowerCase() !== "darekarwardhan@gmail.com") {
     redirect("/admin/login");
   }
 
-  // ============================================================
-  // GET PROJECTS + PROJECT IMAGES
-  // ============================================================
-
+  // GET PROJECTS AND PROJECT IMAGES
   const { data: projects, error } = await supabase
     .from("projects")
     .select(`
@@ -54,10 +46,7 @@ export default async function AdminProjectsPage() {
       ascending: false,
     });
 
-  // ============================================================
-  // DERIVED STATS
-  // ============================================================
-
+  // PROJECT STATISTICS
   const projectCount = projects?.length ?? 0;
 
   const totalPhotoCount =
@@ -71,31 +60,14 @@ export default async function AdminProjectsPage() {
       (project) => (project.project_images?.length ?? 0) === 0
     ).length ?? 0;
 
-  // ============================================================
-  // PAGE
-  // ============================================================
-
   return (
     <main className="min-h-screen bg-slate-50 text-slate-900 lg:flex">
-      {/* ========================================================
-          SIDEBAR
-      ======================================================== */}
-
       <AdminSidebar />
 
-      {/* ========================================================
-          MAIN CONTENT
-      ======================================================== */}
-
       <div className="min-w-0 flex-1">
-        {/* MOBILE NAV */}
-
         <AdminMobileNav />
 
-        {/* ======================================================
-            HEADER
-        ====================================================== */}
-
+        {/* HEADER */}
         <header className="sticky top-0 z-10 border-b border-slate-200 bg-white/95 backdrop-blur">
           <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-4 sm:px-6 lg:px-8">
             <div>
@@ -126,43 +98,52 @@ export default async function AdminProjectsPage() {
           </div>
         </header>
 
-        {/* ======================================================
-            PAGE CONTENT
-        ====================================================== */}
-
+        {/* PAGE CONTENT */}
         <section className="mx-auto max-w-7xl px-5 py-8 sm:px-6 sm:py-10 lg:px-8">
-          {/* ====================================================
-              PAGE INTRO
-          ==================================================== */}
 
+          {/* PAGE INTRO */}
           <div className="mb-8">
             <div className="flex items-center gap-2">
               <span className="h-1.5 w-1.5 rounded-full bg-orange-500" />
+
               <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-orange-500">
                 Portfolio Management
               </p>
             </div>
 
-            <h2 className="mt-2.5 text-2xl font-black tracking-tight text-slate-950 sm:text-3xl">
-              Manage Projects
-            </h2>
+            <div className="mt-2.5 flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
+              <div>
+                <h2 className="text-2xl font-black tracking-tight text-slate-950 sm:text-3xl">
+                  Manage Projects
+                </h2>
 
-            <p className="mt-2.5 max-w-2xl text-sm leading-6 text-slate-500">
-              Add, edit and manage fabrication and erection projects
-              displayed on the public website.
-            </p>
+                <p className="mt-2.5 max-w-2xl text-sm leading-6 text-slate-500">
+                  View, edit and manage fabrication and erection projects
+                  displayed on the public website.
+                </p>
+              </div>
 
-            {/* STAT CARDS */}
+              <Link
+                href="/admin/projects/new"
+                className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-orange-500 px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-orange-600"
+              >
+                <Plus className="h-4 w-4" strokeWidth={2.5} />
+                Create New Project
+              </Link>
+            </div>
 
+            {/* STATISTICS */}
             <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3.5 shadow-sm">
                 <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-900 text-white">
                   <FolderOpen className="h-4 w-4" />
                 </div>
+
                 <div className="min-w-0">
                   <p className="text-lg font-black leading-none text-slate-950">
                     {projectCount}
                   </p>
+
                   <p className="mt-1 text-xs font-medium text-slate-400">
                     {projectCount === 1 ? "Total Project" : "Total Projects"}
                   </p>
@@ -173,12 +154,16 @@ export default async function AdminProjectsPage() {
                 <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-orange-50 text-orange-500">
                   <Images className="h-4 w-4" />
                 </div>
+
                 <div className="min-w-0">
                   <p className="text-lg font-black leading-none text-slate-950">
                     {totalPhotoCount}
                   </p>
+
                   <p className="mt-1 text-xs font-medium text-slate-400">
-                    {totalPhotoCount === 1 ? "Photo Uploaded" : "Photos Uploaded"}
+                    {totalPhotoCount === 1
+                      ? "Photo Uploaded"
+                      : "Photos Uploaded"}
                   </p>
                 </div>
               </div>
@@ -193,10 +178,12 @@ export default async function AdminProjectsPage() {
                 >
                   <ImageIcon className="h-4 w-4" />
                 </div>
+
                 <div className="min-w-0">
                   <p className="text-lg font-black leading-none text-slate-950">
                     {projectsMissingPhotos}
                   </p>
+
                   <p className="mt-1 text-xs font-medium text-slate-400">
                     Missing Photos
                   </p>
@@ -205,47 +192,12 @@ export default async function AdminProjectsPage() {
             </div>
           </div>
 
-          {/* ====================================================
-              ADD NEW PROJECT
-          ==================================================== */}
-
-          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-            <div className="flex items-center gap-3 border-b border-slate-100 px-6 py-5 sm:px-8">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-orange-500">
-                <Plus className="h-5 w-5" strokeWidth={2.5} />
-              </div>
-
-              <div>
-                <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-orange-500">
-                  New Project
-                </p>
-
-                <h3 className="mt-0.5 text-lg font-bold text-slate-950">
-                  Add New Project
-                </h3>
-              </div>
-            </div>
-
-            <div className="p-6 sm:p-8">
-              <p className="mb-6 text-sm text-slate-500">
-                Enter the basic information for your project. Photos can be
-                uploaded separately after the project is created.
-              </p>
-
-              <ProjectForm />
-            </div>
-          </div>
-
-          {/* ====================================================
-              EXISTING PROJECTS
-          ==================================================== */}
-
+          {/* EXISTING PROJECTS */}
           <div className="mt-10">
-            {/* SECTION HEADER */}
-
             <div className="mb-5 flex items-center justify-between gap-4 border-b border-slate-200 pb-4">
               <div className="flex items-center gap-2.5">
                 <BriefcaseBusiness className="h-4 w-4 text-orange-500" />
+
                 <h3 className="text-base font-bold tracking-tight text-slate-950">
                   Existing Projects
                 </h3>
@@ -256,10 +208,7 @@ export default async function AdminProjectsPage() {
               </span>
             </div>
 
-            {/* ==================================================
-                ERROR
-            ================================================== */}
-
+            {/* ERROR */}
             {error && (
               <div className="mb-6 flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-5 text-red-600">
                 <XCircle className="mt-0.5 h-5 w-5 shrink-0" />
@@ -271,10 +220,7 @@ export default async function AdminProjectsPage() {
               </div>
             )}
 
-            {/* ==================================================
-                EMPTY STATE
-            ================================================== */}
-
+            {/* EMPTY STATE */}
             {!error && (!projects || projects.length === 0) && (
               <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center">
                 <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-slate-50 text-slate-400">
@@ -286,16 +232,13 @@ export default async function AdminProjectsPage() {
                 </h3>
 
                 <p className="mx-auto mt-1.5 max-w-md text-sm leading-6 text-slate-500">
-                  Add your first fabrication or erection project using the
-                  form above.
+                  Create your first fabrication or erection project using the
+                  Create New Project button.
                 </p>
               </div>
             )}
 
-            {/* ==================================================
-                PROJECT LIST
-            ================================================== */}
-
+            {/* PROJECT LIST */}
             {projects && projects.length > 0 && (
               <div className="space-y-5">
                 {projects.map((project) => {
@@ -306,16 +249,12 @@ export default async function AdminProjectsPage() {
                       key={project.id}
                       className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
                     >
-                      {/* =================================================
-                          PROJECT HEADER ROW
-                      ================================================= */}
-
+                      {/* PROJECT DETAILS */}
                       <div className="flex flex-col gap-5 px-6 py-5 sm:px-7 lg:flex-row lg:items-center lg:justify-between">
-                        {/* PROJECT DETAILS */}
-
                         <div className="min-w-0">
                           <div className="flex items-center gap-2">
                             <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-orange-500" />
+
                             <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-orange-500">
                               {project.category}
                             </p>
@@ -338,7 +277,8 @@ export default async function AdminProjectsPage() {
 
                             <span className="flex items-center gap-1.5">
                               <ImageIcon className="h-3.5 w-3.5 text-slate-400" />
-                              {photoCount} {photoCount === 1 ? "photo" : "photos"}
+                              {photoCount}{" "}
+                              {photoCount === 1 ? "photo" : "photos"}
                             </span>
                           </div>
 
@@ -350,73 +290,46 @@ export default async function AdminProjectsPage() {
                         </div>
 
                         {/* ACTIONS */}
-
                         <div className="flex shrink-0 items-center gap-2 lg:self-start">
-                          <a
+                          <Link
                             href={`/admin/projects/${project.id}`}
                             className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 shadow-sm transition-colors hover:border-orange-300 hover:bg-orange-50 hover:text-orange-600"
                           >
                             <Pencil className="h-3.5 w-3.5" />
                             Edit
-                          </a>
+                          </Link>
 
                           <ProjectDeleteButton projectId={project.id} />
                         </div>
                       </div>
 
-                      {/* =================================================
-                          PROJECT PHOTOS
-                      ================================================= */}
-
+                      {/* PROJECT PHOTOS */}
                       <div className="border-t border-slate-100 bg-slate-50/70 px-6 py-6 sm:px-7">
-                        {/* PHOTO HEADER */}
-
                         <div className="flex items-center justify-between gap-4">
                           <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-500">
                             Project Photos
                           </p>
 
                           <span className="rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-[10px] font-bold text-slate-500">
-                            {photoCount} {photoCount === 1 ? "photo" : "photos"}
+                            {photoCount}{" "}
+                            {photoCount === 1 ? "photo" : "photos"}
                           </span>
                         </div>
 
-                        {/* =================================================
-                            UPLOAD BOX
-                        ================================================= */}
-
-                        <div className="mt-4 rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
-                          <div className="mb-4 flex items-center gap-2">
-                            <Upload className="h-4 w-4 text-orange-500" />
-                            <div>
-                              <p className="text-xs font-bold text-slate-700">
-                                Upload photos for{" "}
-                                <span className="text-slate-950">
-                                  {project.title}
-                                </span>
-                              </p>
-                              <p className="text-[11px] text-slate-400">
-                                JPG, PNG, WEBP · Max 5 MB per image
-                              </p>
-                            </div>
-                          </div>
-
-                          <ProjectImageUpload projectId={project.id} />
-                        </div>
-
-                        {/* =================================================
-                            UPLOADED PHOTOS
-                        ================================================= */}
-
+                        {/* UPLOADED PHOTOS */}
                         {photoCount > 0 && (
                           <div className="mt-6">
                             <p className="mb-3 text-xs text-slate-400">
-                              Select one photo as the highlighted cover photo.
+                              Current project photos. Manage photos from the
+                              Edit Project page.
                             </p>
 
                             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                               {project.project_images.map(
-                                (image: { id: number; storage_path: string }) => {
+                                (image: {
+                                  id: number;
+                                  storage_path: string;
+                                }) => {
                                   const {
                                     data: { publicUrl },
                                   } = supabase.storage
@@ -438,8 +351,6 @@ export default async function AdminProjectsPage() {
                                           className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
                                         />
 
-                                        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/20 via-transparent to-transparent opacity-0 transition group-hover:opacity-100" />
-
                                         {isCover && (
                                           <div className="absolute left-2.5 top-2.5 flex items-center gap-1.5 rounded-full bg-orange-500 px-2.5 py-1 text-[9px] font-black uppercase tracking-wider text-white shadow-lg">
                                             <span className="h-1.5 w-1.5 rounded-full bg-white" />
@@ -448,17 +359,12 @@ export default async function AdminProjectsPage() {
                                         )}
                                       </div>
 
-                                      <div className="space-y-1.5 p-3">
-                                        <ProjectCoverButton
-                                          projectId={project.id}
-                                          imageId={image.id}
-                                          isCover={isCover}
-                                        />
-
-                                        <ProjectImageDeleteButton
-                                          imageId={image.id}
-                                          storagePath={image.storage_path}
-                                        />
+                                      <div className="p-3">
+                                        {isCover && (
+                                          <p className="text-xs font-semibold text-orange-600">
+                                            Selected cover photo
+                                          </p>
+                                        )}
                                       </div>
                                     </div>
                                   );
@@ -468,10 +374,7 @@ export default async function AdminProjectsPage() {
                           </div>
                         )}
 
-                        {/* =================================================
-                            NO PHOTOS
-                        ================================================= */}
-
+                        {/* NO PHOTOS */}
                         {photoCount === 0 && (
                           <div className="mt-6 rounded-xl border border-dashed border-slate-300 bg-white px-6 py-8 text-center">
                             <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-lg bg-slate-50 text-slate-400">
@@ -483,7 +386,7 @@ export default async function AdminProjectsPage() {
                             </p>
 
                             <p className="mx-auto mt-1 max-w-sm text-xs leading-5 text-slate-400">
-                              Use the upload box above to add photos for this
+                              Open Edit Project to add photographs for this
                               project.
                             </p>
                           </div>

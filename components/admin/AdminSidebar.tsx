@@ -243,7 +243,7 @@ export default function AdminSidebar() {
 
             {/* View Public Projects */}
             <Link
-              href="/projects"
+              href="/#projects"
               target="_blank"
               className="group flex items-center gap-3 rounded-lg px-2.5 py-2 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900"
             >
@@ -259,7 +259,7 @@ export default function AdminSidebar() {
 
             {/* View Gallery */}
             <Link
-              href="/gallery"
+              href="/#gallery"
               target="_blank"
               className="group flex items-center gap-3 rounded-lg px-2.5 py-2 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900"
             >

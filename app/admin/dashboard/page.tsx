@@ -43,9 +43,12 @@ export default async function AdminDashboardPage({
     data: { user },
   } = await supabase.auth.getUser();
 
-  if (!user) {
-    redirect("/admin/login");
-  }
+  if (
+  !user ||
+  user.email?.toLowerCase() !== "darekarwardhan@gmail.com"
+) {
+  redirect("/admin/login");
+}
 
   // ============================================================
   // GET ENQUIRIES

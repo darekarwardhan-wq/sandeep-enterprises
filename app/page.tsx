@@ -1,6 +1,14 @@
+import Link from "next/link";
+import {
+  ArrowRight,
+  CalendarDays,
+  MapPin,
+} from "lucide-react";
+
 import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
 import WhatsAppButton from "../components/WhatsAppButton";
+import { createClient } from "@/lib/supabase/server";
 
 const whatsappNumber = "919822193954";
 
@@ -10,7 +18,97 @@ const whatsappMessage = encodeURIComponent(
 
 const whatsappLink = `https://wa.me/${whatsappNumber}?text=${whatsappMessage}`;
 
+// =========================================================
+// SERVICES - TEXT BASED
+// =========================================================
+
 const services = [
+  {
+    number: "01",
+    title: "Structural Steel Fabrication & Erection",
+    description:
+      "Industrial structural steel fabrication, assembly and on-site erection for industrial and infrastructure requirements.",
+  },
+  {
+    number: "02",
+    title: "Industrial Shed & Roofing",
+    description:
+      "Industrial shed fabrication, structural roofing and installation solutions for industrial facilities.",
+  },
+  {
+    number: "03",
+    title: "Piping Fabrication & Erection",
+    description:
+      "Industrial piping fabrication, installation and erection for plant and infrastructure requirements.",
+  },
+  {
+    number: "04",
+    title: "Plant Maintenance",
+    description:
+      "Industrial plant maintenance and operational support to help maintain efficient site operations.",
+  },
+  {
+    number: "05",
+    title: "Crane Maintenance & Technical Support",
+    description:
+      "Crane maintenance support, including skilled technicians for industrial maintenance requirements.",
+  },
+  {
+    number: "06",
+    title: "Painting & Coating",
+    description:
+      "Industrial painting, protective coating and surface finishing services.",
+  },
+  {
+    number: "07",
+    title: "Industrial Cleaning & Support",
+    description:
+      "Dust collector cleaning, powder cell cleaning and other industrial cleaning requirements.",
+  },
+  {
+    number: "08",
+    title: "Technical Manpower Supply",
+    description:
+      "Supply of skilled technical manpower, including experienced industrial personnel for site requirements.",
+  },
+  {
+    number: "09",
+    title: "Fitters & Helpers Supply",
+    description:
+      "Provision of fitters, helpers and supporting manpower for fabrication, erection and maintenance activities.",
+  },
+  {
+    number: "10",
+    title: "CGL-1 & CSD Manpower Support",
+    description:
+      "Technical manpower and site support for CGL-1 and CSD-related industrial requirements.",
+  },
+  {
+    number: "11",
+    title: "ARP Technical Manpower Support",
+    description:
+      "Technical manpower support for ARP-related industrial operations.",
+  },
+  {
+    number: "12",
+    title: "Telecommunication Tower Work",
+    description:
+      "Manpower and execution support for telecommunication tower-related work.",
+  },
+  {
+    number: "13",
+    title: "General Labour Supply",
+    description:
+      "General labour support for industrial projects, site activities and operational requirements.",
+  },
+];
+
+// =========================================================
+// GALLERY SERVICES - IMAGE BASED
+// Kept separate from the Services section.
+// =========================================================
+
+const galleryServices = [
   {
     number: "01",
     title: "Structural Steel Fabrication",
@@ -69,24 +167,9 @@ const services = [
   },
 ];
 
-const additionalServices = [
-  "Structural Fabrication & Erection",
-  "Industrial Shed Work",
-  "Piping Fabrication & Erection",
-  "Plant Maintenance",
-  "Crane Maintenance",
-  "Crane Maintenance Technicians",
-  "Painting & Coating",
-  "Roofing Work",
-  "Dust Collector Cleaning",
-  "Powder Cell Cleaning",
-  "Technical Manpower Supply",
-  "Fitters & Helpers Supply",
-  "CGL-1 & CSD Manpower Support",
-  "ARP Technical Manpower Support",
-  "Telecommunication Tower Work",
-  "General Labour Supply",
-];
+// =========================================================
+// STATISTICS
+// =========================================================
 
 const stats = [
   {
@@ -103,11 +186,50 @@ const stats = [
   },
 ];
 
-const projects = [
-  "/images/service-01.png",
-  "/images/service-02.png",
-  "/images/service-03.jpeg",
-];
+// =========================================================
+// PROJECT TYPES
+// =========================================================
+
+interface ProjectImage {
+  id: number;
+  storage_path: string;
+}
+
+interface Project {
+  id: number;
+  title: string;
+  category: string | null;
+  location: string | null;
+  year: number | null;
+  description: string | null;
+  cover_image_id: number | null;
+  project_images: ProjectImage[];
+}
+
+interface ProjectWithCover extends Project {
+  coverImageUrl: string | null;
+}
+
+interface UploadedGalleryImage {
+  id: number;
+  storage_path: string;
+  title: string | null;
+  description: string | null;
+  created_at: string | null;
+}
+
+interface GalleryItem {
+  id: string;
+  number: string;
+  title: string;
+  image: string;
+  description: string;
+  category: string;
+}
+
+// =========================================================
+// INDUSTRY EXPERIENCE
+// =========================================================
 
 const industryExperience = [
   {
@@ -120,7 +242,127 @@ const industryExperience = [
   },
 ];
 
-export default function Home() {
+// =========================================================
+// HOMEPAGE
+// =========================================================
+
+export default async function Home() {
+  const supabase = await createClient();
+
+  const { data: projectData, error: projectsError } = await supabase
+    .from("projects")
+    .select(`
+      id,
+      title,
+      category,
+      location,
+      year,
+      description,
+      cover_image_id,
+      project_images!project_images_project_id_fkey (
+        id,
+        storage_path
+      )
+    `)
+    .order("created_at", { ascending: false });
+
+  if (projectsError) {
+    console.error("Homepage projects fetch error:", projectsError);
+  }
+
+  const projects = (projectData as Project[] | null) ?? [];
+
+  const projectsWithCovers: ProjectWithCover[] = projects.map((project) => {
+    const coverImage = project.project_images?.find(
+      (image) => image.id === project.cover_image_id
+    );
+
+    let coverImageUrl: string | null = null;
+
+    if (coverImage) {
+      const { data } = supabase.storage
+        .from("project-images")
+        .getPublicUrl(coverImage.storage_path);
+
+      coverImageUrl = data.publicUrl;
+    }
+
+    return {
+      ...project,
+      coverImageUrl,
+    };
+  });
+
+  // Fetch photos uploaded through Admin > Manage Gallery.
+  const { data: uploadedGalleryData, error: galleryError } = await supabase
+    .from("gallery_images")
+    .select("id, storage_path, title, description, created_at")
+    .order("created_at", { ascending: false });
+
+  if (galleryError) {
+    console.error("Homepage gallery fetch error:", galleryError);
+  }
+
+ // ============================================================
+// ADMIN-UPLOADED GALLERY PHOTOS
+// Latest uploaded photo appears first.
+// ============================================================
+
+const uploadedGalleryItems: GalleryItem[] = (
+  (uploadedGalleryData as UploadedGalleryImage[] | null) ?? []
+).map((item) => {
+  const { data } = supabase.storage
+    .from("gallery-images")
+    .getPublicUrl(item.storage_path);
+
+  return {
+    id: `uploaded-${item.id}`,
+    number: "", // Assigned below
+    title: item.title?.trim() || "Gallery Work",
+    image: data.publicUrl,
+    description:
+      item.description?.trim() ||
+      "Industrial work by Sandeep Enterprises.",
+    category: "Recently Added",
+  };
+});
+
+// ============================================================
+// EXISTING STATIC GALLERY PHOTOS
+// ============================================================
+
+const staticGalleryItems: GalleryItem[] = galleryServices.map(
+  (item) => ({
+    id: `static-${item.number}`,
+    number: "", // Assigned below
+    title: item.title,
+    image: item.image,
+    description: item.description,
+    category: "Industrial Services",
+  })
+);
+
+// ============================================================
+// COMBINE ALL PHOTOS
+// UPLOADED PHOTOS FIRST, STATIC PHOTOS AFTERWARDS
+// ============================================================
+
+const combinedGalleryItems = [
+  ...uploadedGalleryItems,
+  ...staticGalleryItems,
+];
+
+// ============================================================
+// AUTOMATIC CONTINUOUS NUMBERING
+// ============================================================
+
+const galleryItems: GalleryItem[] = combinedGalleryItems.map(
+  (item, index) => ({
+    ...item,
+    number: String(index + 1).padStart(2, "0"),
+  })
+);
+
   return (
     <main className="min-h-screen bg-white text-[#111111]">
       <Navbar />
@@ -142,24 +384,24 @@ export default function Home() {
             <div className="mb-6 flex items-center gap-3">
               <span className="h-px w-10 bg-orange-500 sm:w-14" />
 
-              <span className="text-xs font-bold uppercase tracking-[0.25em] text-orange-500 sm:text-sm">
+              <span className="animate-hero text-xs font-bold uppercase tracking-[0.25em] text-orange-500 sm:text-sm">
                 Fabrication • Erection • Maintenance
               </span>
             </div>
 
-            <h1 className="max-w-4xl text-5xl font-black leading-[0.98] tracking-tight sm:text-6xl lg:text-7xl xl:text-8xl">
+            <h1 className="animate-hero animate-hero-delay-1 max-w-4xl text-5xl font-black leading-[0.98] tracking-tight sm:text-6xl lg:text-7xl xl:text-8xl">
               BUILT
               <br />
               <span className="text-orange-500">STRONG.</span>
             </h1>
 
-            <p className="mt-7 max-w-2xl text-base leading-7 text-gray-600 sm:text-lg sm:leading-8">
+            <p className="animate-hero animate-hero-delay-2 mt-7 max-w-2xl text-base leading-7 text-gray-600 sm:text-lg sm:leading-8">
               Reliable industrial fabrication, erection, maintenance and
               technical manpower solutions backed by more than 25 years of
               hands-on experience.
             </p>
 
-            <p className="mt-3 max-w-xl text-sm leading-6 text-gray-500">
+            <p className="animate-hero animate-hero-delay-3 mt-3 max-w-xl text-sm leading-6 text-gray-500">
               From structural steel and industrial sheds to plant maintenance,
               crane maintenance, piping, technical manpower and customized
               industrial requirements.
@@ -167,8 +409,8 @@ export default function Home() {
 
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
               <a
-                href="/services"
-                className="rounded-full bg-orange-500 px-7 py-3.5 text-center text-sm font-bold text-black transition hover:bg-orange-400"
+                href="#services"
+                className="premium-button rounded-full bg-orange-500 px-7 py-3.5 text-center text-sm font-bold text-black transition hover:bg-orange-400"
               >
                 Explore Our Services
               </a>
@@ -177,7 +419,7 @@ export default function Home() {
                 href={whatsappLink}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="rounded-full border border-black/15 px-7 py-3.5 text-center text-sm font-bold text-[#111111] transition hover:border-orange-500 hover:text-orange-500"
+                className="premium-button rounded-full border border-black/15 px-7 py-3.5 text-center text-sm font-bold text-[#111111] transition hover:border-orange-500 hover:text-orange-500"
               >
                 Request a Quote →
               </a>
@@ -202,20 +444,20 @@ export default function Home() {
 
           {/* HERO IMAGE */}
 
-          <div className="relative hidden min-h-[550px] lg:block">
-            <div className="absolute right-0 top-1/2 h-[520px] w-[520px] -translate-y-1/2 overflow-hidden border border-orange-500/20 bg-[#F7F7F5] shadow-sm">
+          <div className="relative min-h-[360px] sm:min-h-[460px] lg:min-h-[550px]">
+            <div className="animate-hero-image group absolute inset-x-0 top-0 mx-auto h-[340px] w-full max-w-[520px] overflow-hidden border border-orange-500/20 bg-[#F7F7F5] shadow-xl shadow-black/10 sm:h-[440px] lg:right-0 lg:top-1/2 lg:mx-0 lg:h-[520px] lg:w-[520px] lg:-translate-y-1/2">
               <img
                 src="/images/hero.png"
                 alt="Sandeep Enterprises industrial fabrication work"
-                className="h-full w-full object-cover"
+                className="project-image h-full w-full object-cover"
               />
 
               <div className="absolute inset-0 bg-gradient-to-t from-black/20 via-transparent to-transparent" />
             </div>
 
-            {/* Experience Card */}
+            {/* EXPERIENCE CARD */}
 
-            <div className="absolute bottom-10 left-0 z-10 border border-black/10 bg-white/95 p-6 shadow-lg backdrop-blur">
+            <div className="animate-floating-card absolute bottom-4 left-2 z-10 border border-black/10 bg-white/95 p-5 shadow-xl backdrop-blur sm:bottom-8 sm:left-0 sm:p-6">
               <p className="text-xs uppercase tracking-widest text-gray-500">
                 Established Experience
               </p>
@@ -234,7 +476,7 @@ export default function Home() {
 
       <section
         id="about"
-        className="border-t border-black/10 bg-[#F7F7F5]"
+        className="scroll-mt-24 border-t border-black/10 bg-[#F7F7F5]"
       >
         <div className="mx-auto grid max-w-7xl gap-12 px-5 py-20 sm:px-6 sm:py-24 lg:grid-cols-2 lg:px-8">
           <div>
@@ -245,9 +487,7 @@ export default function Home() {
             <h2 className="mt-4 text-4xl font-black leading-tight sm:text-5xl">
               Experience that
               <br />
-              <span className="text-orange-500">
-                speaks through work.
-              </span>
+              <span className="text-orange-500">speaks through work.</span>
             </h2>
           </div>
 
@@ -290,8 +530,6 @@ export default function Home() {
       {/* ========================================================= */}
 
       <section className="relative overflow-hidden bg-[#111111] text-white">
-        {/* Subtle orange glow */}
-
         <div className="pointer-events-none absolute -right-40 top-0 h-[500px] w-[500px] rounded-full bg-orange-500/10 blur-3xl" />
 
         <div className="relative mx-auto max-w-7xl px-5 py-20 sm:px-6 sm:py-24 lg:px-8">
@@ -374,120 +612,80 @@ export default function Home() {
       {/* SERVICES */}
       {/* ========================================================= */}
 
-      <section id="services" className="bg-white">
+      <section id="services" className="scroll-mt-24 bg-white">
         <div className="mx-auto max-w-7xl px-5 py-20 sm:px-6 sm:py-24 lg:px-8">
-          <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
-            <div className="max-w-2xl">
-              <p className="text-xs font-bold uppercase tracking-[0.25em] text-orange-500 sm:text-sm">
-                Our Capabilities
-              </p>
+          {/* SECTION HEADER */}
 
-              <h2 className="mt-4 text-4xl font-black sm:text-5xl">
-                What We Do
-              </h2>
+          <div className="max-w-3xl">
+            <p className="text-xs font-bold uppercase tracking-[0.25em] text-orange-500 sm:text-sm">
+              Our Capabilities
+            </p>
 
-              <p className="mt-5 leading-7 text-gray-600">
-                Comprehensive industrial services covering fabrication,
-                erection, maintenance, technical manpower and site support.
-              </p>
-            </div>
+            <h2 className="mt-4 text-4xl font-black tracking-tight sm:text-5xl">
+              What We Do
+            </h2>
 
-            <a
-              href="/services"
-              className="hidden text-xs font-bold uppercase tracking-[0.15em] text-orange-500 transition hover:text-orange-600 sm:block"
-            >
-              View All Services →
-            </a>
+            <p className="mt-5 max-w-2xl text-base leading-7 text-gray-600 sm:text-lg">
+              Comprehensive industrial services covering fabrication,
+              erection, maintenance, technical manpower and complete
+              industrial site support.
+            </p>
           </div>
 
-          {/* SERVICE GRID */}
+          {/* SERVICES GRID */}
 
-          <div className="mt-12 grid gap-px overflow-hidden border border-black/10 bg-black/10 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {services.map((service) => (
               <article
                 key={service.number}
-                className="group overflow-hidden bg-white transition duration-300 hover:bg-[#F7F7F5]"
+                className="group relative flex min-h-[230px] flex-col justify-between overflow-hidden border border-black/10 bg-white p-7 transition-all duration-300 hover:-translate-y-1 hover:border-orange-500/50 hover:bg-[#F7F7F5] hover:shadow-xl sm:p-8"
               >
-                {/* IMAGE */}
+                {/* NUMBER AND ARROW */}
 
-                <div className="h-48 w-full overflow-hidden bg-[#F7F7F5]">
-                  <img
-                    src={service.image}
-                    alt={service.title}
-                    className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
-                  />
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-black tracking-widest text-orange-500">
+                    {service.number}
+                  </span>
+
+                  <span className="text-xl text-gray-400 transition-all duration-300 group-hover:translate-x-1 group-hover:-translate-y-1 group-hover:text-orange-500">
+                    ↗
+                  </span>
                 </div>
 
-                {/* CONTENT */}
+                {/* SERVICE CONTENT */}
 
-                <div className="min-h-[280px] p-7">
-                  <div className="flex items-start justify-between">
-                    <span className="text-xs font-bold text-orange-500">
-                      {service.number}
-                    </span>
-
-                    <span className="text-xl text-gray-400 transition group-hover:text-orange-500">
-                      ↗
-                    </span>
-                  </div>
-
-                  <h3 className="mt-10 text-xl font-bold leading-7 text-[#111111]">
+                <div className="mt-12">
+                  <h3 className="text-xl font-bold leading-7 text-[#111111] sm:text-2xl">
                     {service.title}
                   </h3>
 
-                  <p className="mt-4 text-sm leading-6 text-gray-600">
+                  <p className="mt-4 text-sm leading-7 text-gray-600">
                     {service.description}
                   </p>
                 </div>
+
+                {/* BOTTOM ACCENT */}
+
+                <div className="absolute bottom-0 left-0 h-1 w-0 bg-orange-500 transition-all duration-300 group-hover:w-full" />
               </article>
             ))}
           </div>
 
-          {/* ADDITIONAL SERVICES */}
+          {/* BOTTOM CTA */}
 
-          <div className="mt-14 border-t border-black/10 pt-10">
-            <div className="grid gap-8 lg:grid-cols-[0.8fr_1.2fr]">
-              <div>
-                <p className="text-xs font-bold uppercase tracking-[0.25em] text-orange-500">
-                  Additional Services
-                </p>
-
-                <h3 className="mt-4 text-3xl font-black">
-                  Industrial support
-                  <br />
-                  <span className="text-orange-500">
-                    when you need it.
-                  </span>
-                </h3>
-              </div>
-
-              <div className="grid gap-px border border-black/10 bg-black/10 sm:grid-cols-2">
-                {additionalServices.map((service) => (
-                  <div
-                    key={service}
-                    className="bg-[#F7F7F5] px-5 py-4 text-sm font-medium text-gray-700 transition hover:bg-white hover:text-black"
-                  >
-                    <span className="mr-2 text-orange-500">+</span>
-                    {service}
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-8 text-center">
+          <div className="mt-12 flex flex-col items-center justify-between gap-5 border-t border-black/10 pt-8 sm:flex-row">
             <p className="text-sm text-gray-500">
-              Need something different?
-
-              <a
-                href={whatsappLink}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="ml-2 font-semibold text-orange-500 hover:text-orange-400"
-              >
-                Discuss your requirement with us →
-              </a>
+              Have a specific industrial requirement?
             </p>
+
+            <a
+              href={whatsappLink}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center rounded-full bg-orange-500 px-7 py-3.5 text-sm font-bold text-black transition hover:bg-orange-400"
+            >
+              Discuss Your Requirement →
+            </a>
           </div>
         </div>
       </section>
@@ -507,9 +705,7 @@ export default function Home() {
               <h2 className="mt-4 text-4xl font-black sm:text-5xl">
                 Built on
                 <br />
-                <span className="text-orange-500">
-                  experience.
-                </span>
+                <span className="text-orange-500">experience.</span>
               </h2>
 
               <p className="mt-6 max-w-md leading-7 text-gray-600">
@@ -546,9 +742,7 @@ export default function Home() {
                     {number}
                   </p>
 
-                  <p className="mt-4 leading-7 text-gray-600">
-                    {text}
-                  </p>
+                  <p className="mt-4 leading-7 text-gray-600">{text}</p>
                 </div>
               ))}
             </div>
@@ -560,12 +754,12 @@ export default function Home() {
       {/* PROJECTS */}
       {/* ========================================================= */}
 
-      <section id="projects" className="bg-white">
+      <section id="projects" className="scroll-mt-24 bg-white">
         <div className="mx-auto max-w-7xl px-5 py-20 sm:px-6 sm:py-24 lg:px-8">
           <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
             <div>
               <p className="text-xs font-bold uppercase tracking-[0.25em] text-orange-500 sm:text-sm">
-                Portfolio
+                Our Portfolio
               </p>
 
               <h2 className="mt-4 text-4xl font-black sm:text-5xl">
@@ -573,35 +767,189 @@ export default function Home() {
               </h2>
             </div>
 
-            <p className="max-w-md text-sm leading-6 text-gray-600">
-              A glimpse of our fabrication, erection and industrial support
-              work.
+            <p className="max-w-md text-sm leading-7 text-gray-600 sm:text-base">
+              Explore our fabrication, erection and industrial support
+              projects. Select a project to view its details and photographs.
             </p>
           </div>
 
-          {/* PROJECT IMAGES ONLY */}
+          {projectsWithCovers.length > 0 ? (
+            <div className="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+              {projectsWithCovers.map((project, index) => (
+                <Link
+                  key={project.id}
+                  href={`/projects/${project.id}`}
+                  className="group flex h-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-orange-300 hover:shadow-xl"
+                >
+                  <div className="relative aspect-[4/3] overflow-hidden bg-slate-100">
+                    {project.coverImageUrl ? (
+                      <img
+                        src={project.coverImageUrl}
+                        alt={`${project.title} project`}
+                        loading="lazy"
+                        className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                      />
+                    ) : (
+                      <div className="flex h-full w-full flex-col items-center justify-center text-slate-400">
+                        <span className="text-4xl">▧</span>
+                        <span className="mt-2 text-xs font-semibold">
+                          Project photo coming soon
+                        </span>
+                      </div>
+                    )}
 
-          <div className="mt-12 grid gap-5 md:grid-cols-3">
-            {projects.map((image, index) => (
-              <div
-                key={image}
-                className="group aspect-[4/3] overflow-hidden border border-black/10 bg-[#F7F7F5]"
+                    <div className="absolute bottom-4 left-4">
+                      <span className="border border-white/40 bg-white/95 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-slate-700 shadow-sm">
+                        Project {String(index + 1).padStart(2, "0")}
+                      </span>
+                    </div>
+
+                    {project.coverImageUrl && (
+                      <span className="absolute right-4 top-4 rounded-full bg-orange-500 px-3 py-1.5 text-[9px] font-black uppercase tracking-[0.15em] text-white shadow-lg">
+                        Featured
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex flex-1 flex-col p-6 sm:p-7">
+                    <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-orange-500">
+                      {project.category || "Fabrication & Erection"}
+                    </p>
+
+                    <h3 className="mt-3 text-xl font-black leading-tight text-slate-950">
+                      {project.title}
+                    </h3>
+
+                    <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-xs text-slate-500">
+                      {project.location && (
+                        <span className="flex items-center gap-1.5">
+                          <MapPin className="h-3.5 w-3.5 text-orange-500" />
+                          {project.location}
+                        </span>
+                      )}
+
+                      {project.year && (
+                        <span className="flex items-center gap-1.5">
+                          <CalendarDays className="h-3.5 w-3.5 text-orange-500" />
+                          {project.year}
+                        </span>
+                      )}
+                    </div>
+
+                    {project.description && (
+                      <p className="mt-4 line-clamp-3 text-sm leading-6 text-slate-600">
+                        {project.description}
+                      </p>
+                    )}
+
+                    <div className="mt-6 flex items-center justify-between border-t border-slate-200 pt-5">
+                      <span className="text-xs font-medium text-slate-400">
+                        View Project
+                      </span>
+
+                      <span className="inline-flex items-center gap-1.5 text-xs font-bold text-orange-500 transition-all group-hover:gap-2.5">
+                        Explore
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </span>
+                    </div>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          ) : (
+            <div className="mt-12 rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-6 py-16 text-center">
+              <p className="text-lg font-bold text-slate-800">
+                Projects will be displayed here soon.
+              </p>
+              <p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-slate-500">
+                Completed projects added through the Admin Panel will appear
+                here automatically.
+              </p>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* ========================================================= */}
+      {/* GALLERY */}
+      {/* ========================================================= */}
+
+      <section
+        id="gallery"
+        className="scroll-mt-24 border-t border-black/10 bg-[#F7F7F5]"
+      >
+        <div className="mx-auto max-w-7xl px-5 py-20 sm:px-6 sm:py-24 lg:px-8">
+          <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-[0.25em] text-orange-500 sm:text-sm">
+                Our Gallery
+              </p>
+
+              <h2 className="mt-4 text-4xl font-black tracking-tight sm:text-5xl">
+                Explore Our{" "}
+                <span className="text-orange-500">Work.</span>
+              </h2>
+            </div>
+
+            <p className="max-w-md text-sm leading-7 text-gray-600 sm:text-base">
+              Take a closer look at our industrial fabrication, steel erection,
+              maintenance and industrial support work.
+            </p>
+          </div>
+
+          {/* GALLERY IMAGES */}
+
+          <div className="mt-12 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {galleryItems.map((item) => (
+              <article
+                key={item.id}
+                className="group overflow-hidden rounded-2xl border border-black/10 bg-white transition-all duration-300 hover:-translate-y-1 hover:shadow-xl"
               >
-                <img
-                  src={image}
-                  alt={`Sandeep Enterprises completed project ${index + 1}`}
-                  className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
-                />
-              </div>
+                <div className="relative aspect-[4/3] overflow-hidden bg-gray-100">
+                  <img
+                    src={item.image}
+                    alt={item.title}
+                    loading="lazy"
+                    className="project-image h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                  />
+
+                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent opacity-70 transition-opacity duration-300 group-hover:opacity-100" />
+
+                  <span className="absolute left-4 top-4 rounded-full border border-white/30 bg-black/40 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur-md">
+                    {item.number}
+                  </span>
+
+                  <span className="absolute bottom-4 right-4 flex h-10 w-10 items-center justify-center rounded-full bg-white text-lg text-gray-900 shadow-md transition-colors duration-300 group-hover:bg-orange-500 group-hover:text-white">
+                    ↗
+                  </span>
+                </div>
+
+                <div className="p-5">
+                  <p className="text-xs font-bold uppercase tracking-wider text-orange-500">
+                    {item.category}
+                  </p>
+
+                  <h3 className="mt-2 text-lg font-bold leading-7 text-gray-900">
+                    {item.title}
+                  </h3>
+
+                  <p className="mt-2 text-sm leading-6 text-gray-600">
+                    {item.description}
+                  </p>
+                </div>
+              </article>
             ))}
           </div>
 
-          <div className="mt-8 text-center">
+          <div className="mt-12 flex justify-center">
             <a
-              href="/projects"
-              className="text-xs font-bold uppercase tracking-[0.15em] text-orange-500 transition hover:text-orange-600"
+              href="#contact"
+              className="premium-button inline-flex items-center rounded-full bg-orange-500 px-7 py-3.5 text-sm font-bold text-black transition hover:bg-orange-400"
             >
-              View All Projects →
+              Discuss Your Project
+              <span className="ml-2" aria-hidden="true">
+                →
+              </span>
             </a>
           </div>
         </div>
@@ -611,7 +959,10 @@ export default function Home() {
       {/* CONTACT CTA */}
       {/* ========================================================= */}
 
-      <section id="contact" className="bg-orange-500 text-black">
+      <section
+        id="contact"
+        className="scroll-mt-24 bg-orange-500 text-black"
+      >
         <div className="mx-auto max-w-7xl px-5 py-16 sm:px-6 sm:py-20 lg:px-8">
           <div className="flex flex-col justify-between gap-9 lg:flex-row lg:items-center">
             <div>

@@ -1,12 +1,12 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "../../../lib/supabase/client";
 
 export default function AdminLoginPage() {
   const router = useRouter();
-  const supabase = createClient();
+  const supabase = useMemo(() => createClient(), []);
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -48,10 +48,13 @@ export default function AdminLoginPage() {
     });
 
     if (loginError) {
-      setError("Invalid email or password. Please try again.");
-      setLoading(false);
-      return;
-    }
+  console.error("Supabase login error:", loginError);
+
+  setError(loginError.message);
+
+  setLoading(false);
+  return;
+}
 
     router.replace("/admin/dashboard");
     router.refresh();

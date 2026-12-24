@@ -16,7 +16,7 @@ export default function GalleryImageDeleteButton({
   storagePath,
 }: GalleryImageDeleteButtonProps) {
   const router = useRouter();
-  const supabase = createClient();
+  const [supabase] = useState(() => createClient());
 
   const [deleting, setDeleting] = useState(false);
 
@@ -30,30 +30,16 @@ export default function GalleryImageDeleteButton({
     setDeleting(true);
 
     try {
-      // ============================================================
-      // 1. CHECK AUTHENTICATION
-      // ============================================================
-
       const {
         data: { user },
         error: authError,
       } = await supabase.auth.getUser();
 
       if (authError || !user) {
-        console.error("Gallery delete authentication error:", authError);
-
-        window.alert(
-          "Your admin session has expired. Please log in again."
-        );
-
-        setDeleting(false);
-        return;
+        throw new Error("Your admin session has expired. Please log in again.");
       }
 
-      // ============================================================
-      // 2. DELETE DATABASE RECORD FIRST
-      // ============================================================
-
+      // DELETE DATABASE RECORD
       const { data: deletedRows, error: databaseError } = await supabase
         .from("gallery_images")
         .delete()
@@ -61,42 +47,16 @@ export default function GalleryImageDeleteButton({
         .select("id");
 
       if (databaseError) {
-        console.error("Gallery database delete error:", databaseError);
-
-        window.alert(
-          `Unable to delete the gallery database record.\n\n${databaseError.message}`
-        );
-
-        setDeleting(false);
-        return;
+        throw new Error(databaseError.message);
       }
-
-      // ============================================================
-      // 3. VERIFY DATABASE DELETE
-      // ============================================================
 
       if (!deletedRows || deletedRows.length === 0) {
-        console.error(
-          "Gallery database delete returned zero deleted rows."
+        throw new Error(
+          "The gallery record was not deleted. Please check your admin permissions."
         );
-
-        window.alert(
-          "The gallery record was not deleted. Please check your admin session and Supabase permissions."
-        );
-
-        setDeleting(false);
-        return;
       }
 
-      console.log(
-        "Gallery database record deleted successfully:",
-        deletedRows
-      );
-
-      // ============================================================
-      // 4. DELETE IMAGE FROM STORAGE
-      // ============================================================
-
+      // DELETE STORAGE IMAGE
       const { error: storageError } = await supabase.storage
         .from("gallery-images")
         .remove([storagePath]);
@@ -107,30 +67,16 @@ export default function GalleryImageDeleteButton({
         window.alert(
           `The gallery record was deleted, but the image file could not be removed from Storage.\n\n${storageError.message}`
         );
-
-        setDeleting(false);
-
-        // Refresh so the deleted gallery record disappears.
-        router.refresh();
-
-        return;
       }
-
-      // ============================================================
-      // 5. SUCCESS
-      // ============================================================
-
-      console.log("Gallery image deleted successfully:", {
-        imageId,
-        storagePath,
-      });
 
       router.refresh();
     } catch (error) {
       console.error("Gallery delete error:", error);
 
       window.alert(
-        "Something went wrong while deleting the gallery photo."
+        error instanceof Error
+          ? error.message
+          : "Something went wrong while deleting the gallery photo."
       );
 
       setDeleting(false);
@@ -142,16 +88,14 @@ export default function GalleryImageDeleteButton({
       type="button"
       onClick={handleDelete}
       disabled={deleting}
-      className="flex w-full items-center justify-center gap-2 rounded-lg border border-red-200 bg-white px-3 py-2 text-xs font-semibold text-red-500 transition-all hover:border-red-300 hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-50"
+      className="flex min-h-10 w-full items-center justify-center gap-2 rounded-lg border border-red-200 bg-white px-2 py-2.5 text-xs font-bold text-red-600 transition duration-200 hover:border-red-300 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
     >
       <Trash2
-        className={`h-3.5 w-3.5 ${
-          deleting ? "animate-pulse" : ""
-        }`}
+        className={`h-3.5 w-3.5 ${deleting ? "animate-pulse" : ""}`}
         strokeWidth={2}
       />
 
-      {deleting ? "Deleting..." : "Delete Photo"}
+      {deleting ? "Deleting..." : "Delete"}
     </button>
   );
 }

@@ -2,22 +2,207 @@
 
 :root {
   --background: #ffffff;
-  --foreground: #111111;
+  --foreground: #111827;
+
+  --brand-orange: #f97316;
+  --brand-orange-hover: #ea580c;
+
+  --surface: #f7f7f5;
+  --border: #e5e7eb;
+
+  --text-primary: #111827;
+  --text-secondary: #667085;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
+/* ==============================
+   BASE STYLES
+============================== */
+
 html {
   scroll-behavior: smooth;
+  scroll-padding-top: 90px;
 }
 
 body {
-  background: #ffffff;
-  color: #111111;
+  margin: 0;
+  background: var(--background);
+  color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
+
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+::selection {
+  background: rgba(249, 115, 22, 0.2);
+  color: #111827;
+}
+
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* ==============================
+   PREMIUM INTERACTIONS
+============================== */
+
+.premium-button {
+  position: relative;
+  overflow: hidden;
+  transition:
+    transform 250ms ease,
+    box-shadow 250ms ease,
+    background-color 250ms ease,
+    color 250ms ease;
+}
+
+.premium-button:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 25px rgba(249, 115, 22, 0.18);
+}
+
+.premium-button:active {
+  transform: translateY(0) scale(0.98);
+}
+
+.premium-link {
+  transition:
+    color 200ms ease,
+    opacity 200ms ease;
+}
+
+.premium-link:hover {
+  color: var(--brand-orange);
+}
+
+/* ==============================
+   HERO ANIMATIONS
+============================== */
+
+@keyframes hero-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes hero-image-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.96);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes floating-card {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+@keyframes soft-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(249, 115, 22, 0.12);
+  }
+
+  50% {
+    box-shadow: 0 0 0 10px rgba(249, 115, 22, 0);
+  }
+}
+
+.animate-hero {
+  animation: hero-fade-up 800ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-hero-delay-1 {
+  animation-delay: 120ms;
+}
+
+.animate-hero-delay-2 {
+  animation-delay: 240ms;
+}
+
+.animate-hero-delay-3 {
+  animation-delay: 360ms;
+}
+
+.animate-hero-image {
+  animation: hero-image-reveal 1000ms cubic-bezier(0.16, 1, 0.3, 1) 150ms both;
+}
+
+.animate-floating-card {
+  animation: floating-card 5s ease-in-out infinite;
+}
+
+/* ==============================
+   IMAGE INTERACTIONS
+============================== */
+
+.project-image {
+  transition:
+    transform 700ms cubic-bezier(0.2, 0.7, 0.2, 1),
+    filter 500ms ease;
+}
+
+.project-image:hover {
+  filter: saturate(1.08);
+}
+
+.image-overlay {
+  background: linear-gradient(
+    to top,
+    rgba(17, 24, 39, 0.45),
+    transparent 65%
+  );
+}
+
+/* ==============================
+   ACCESSIBILITY
+============================== */
+
+:focus-visible {
+  outline: 3px solid rgba(249, 115, 22, 0.8);
+  outline-offset: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

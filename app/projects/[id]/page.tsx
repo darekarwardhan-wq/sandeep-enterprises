@@ -2,21 +2,22 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
   ArrowLeft,
-  ArrowRight,
   CalendarDays,
-  FolderOpen,
   Image as ImageIcon,
   MapPin,
   MessageCircle,
+  Images,
 } from "lucide-react";
 
-import Navbar from "../../../components/Navbar";
-import Footer from "../../../components/Footer";
-import WhatsAppButton from "../../../components/WhatsAppButton";
-
+import Navbar from "@/components/Navbar";
+import WhatsAppButton from "@/components/WhatsAppButton";
 import { createClient } from "@/lib/supabase/server";
 
-const whatsappNumber = "919822193954";
+interface ProjectPageProps {
+  params: Promise<{
+    id: string;
+  }>;
+}
 
 interface ProjectImage {
   id: number;
@@ -26,7 +27,7 @@ interface ProjectImage {
 interface Project {
   id: number;
   title: string;
-  category: string;
+  category: string | null;
   location: string | null;
   year: number | null;
   description: string | null;
@@ -34,17 +35,10 @@ interface Project {
   project_images: ProjectImage[];
 }
 
-interface ProjectDetailsPageProps {
-  params: Promise<{
-    id: string;
-  }>;
-}
-
-export default async function ProjectDetailsPage({
+export default async function ProjectDetailPage({
   params,
-}: ProjectDetailsPageProps) {
+}: ProjectPageProps) {
   const { id } = await params;
-
   const projectId = Number(id);
 
   if (!Number.isInteger(projectId)) {
@@ -53,11 +47,8 @@ export default async function ProjectDetailsPage({
 
   const supabase = await createClient();
 
-  // ============================================================
-  // GET PROJECT
-  // ============================================================
-
-  const { data, error } = await supabase
+  // FETCH PROJECT
+  const { data: projectData, error } = await supabase
     .from("projects")
     .select(`
       id,
@@ -75,251 +66,235 @@ export default async function ProjectDetailsPage({
     .eq("id", projectId)
     .single();
 
-  if (error || !data) {
+  if (error || !projectData) {
     notFound();
   }
 
-  const project = data as Project;
+  const project = projectData as Project;
 
-  // ============================================================
-  // FIND ADMIN-SELECTED COVER
-  // ============================================================
+  // SORT IMAGES WITH COVER PHOTO FIRST
+  const sortedImages = [...(project.project_images ?? [])].sort(
+    (a, b) => {
+      if (a.id === project.cover_image_id) return -1;
+      if (b.id === project.cover_image_id) return 1;
+      return a.id - b.id;
+    }
+  );
 
-  const coverImage =
-    project.cover_image_id !== null
-      ? project.project_images.find(
-          (image) => image.id === project.cover_image_id
-        )
-      : undefined;
-
-  let coverImageUrl: string | null = null;
-
-  if (coverImage) {
-    const { data: publicUrlData } = supabase.storage
+  // GENERATE PUBLIC IMAGE URLS
+  const images = sortedImages.map((image) => {
+    const { data } = supabase.storage
       .from("project-images")
-      .getPublicUrl(coverImage.storage_path);
+      .getPublicUrl(image.storage_path);
 
-    coverImageUrl = publicUrlData.publicUrl;
-  }
+    return {
+      ...image,
+      publicUrl: data.publicUrl,
+    };
+  });
 
-  // ============================================================
-  // ADDITIONAL PROJECT PHOTOS
-  // ============================================================
+  // SELECT COVER PHOTO
+  const coverImage =
+    images.find((image) => image.id === project.cover_image_id) ??
+    images[0] ??
+    null;
 
-  const additionalImages = project.project_images.filter(
-    (image) => image.id !== project.cover_image_id
-  );
+  // REMAINING PHOTOS
+  const additionalImages = coverImage
+    ? images.filter((image) => image.id !== coverImage.id)
+    : [];
 
-  // ============================================================
   // WHATSAPP
-  // ============================================================
-
   const whatsappMessage = encodeURIComponent(
-    `Hello SANDEEP ENTERPRISES,
-
-I saw your project "${project.title}" on your website and would like to discuss a similar fabrication / erection requirement.
-
-Work Type: ${project.category}
-Location: ${project.location || "Not specified"}`
+    `Hello Sandeep Enterprises, I am interested in discussing a fabrication or erection requirement similar to "${project.title}".`
   );
 
-  const whatsappLink = `https://wa.me/${whatsappNumber}?text=${whatsappMessage}`;
-
-  // ============================================================
-  // PAGE
-  // ============================================================
+  const whatsappUrl = `https://wa.me/919822193954?text=${whatsappMessage}`;
 
   return (
     <main className="min-h-screen bg-white text-slate-950">
+
+      {/* NAVBAR */}
       <Navbar />
 
-      {/* ======================================================== */}
-      {/* PROJECT HEADER */}
-      {/* ======================================================== */}
-
-      <section className="border-b border-slate-200 bg-white pt-32 sm:pt-36">
-        <div className="mx-auto max-w-7xl px-5 pb-12 sm:px-6 sm:pb-16 lg:px-8">
-
-          {/* BACK */}
+      {/* BACK TO PROJECTS */}
+      <div className="border-b border-slate-100 bg-white pt-24">
+        <div className="mx-auto w-full max-w-[1500px] px-5 pb-3 sm:px-8 lg:px-12">
           <Link
-            href="/projects"
-            className="inline-flex items-center gap-2 text-sm font-semibold text-slate-500 transition hover:text-orange-500"
+            href="/#projects"
+            className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm font-bold text-slate-700 transition hover:border-orange-300 hover:bg-orange-50 hover:text-orange-600"
           >
             <ArrowLeft className="h-4 w-4" />
             Back to Projects
           </Link>
+        </div>
+      </div>
 
-          {/* TITLE AREA */}
-          <div className="mt-10 grid gap-8 lg:grid-cols-[1fr_auto] lg:items-end">
+      {/* PROJECT DETAILS HEADER */}
+      <section className="border-b border-slate-100 bg-[#f8f9fb]">
+        <div className="mx-auto w-full max-w-[1500px] px-5 py-5 sm:px-8 lg:px-12">
+
+          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
 
             <div>
-              <div className="flex items-center gap-3">
-                <span className="h-px w-10 bg-orange-500" />
+              <p className="flex items-center gap-2 text-[11px] font-black uppercase tracking-[0.22em] text-orange-600">
+                <span className="h-1.5 w-1.5 rounded-full bg-orange-500" />
+                Project Details
+              </p>
 
-                <p className="text-xs font-bold uppercase tracking-[0.3em] text-orange-500">
-                  {project.category || "Project"}
-                </p>
-              </div>
-
-              <h1 className="mt-5 max-w-5xl text-4xl font-black leading-[1.05] tracking-tight text-slate-950 sm:text-5xl lg:text-6xl">
+              <h1 className="mt-2 text-3xl font-black tracking-tight text-slate-950 sm:text-4xl">
                 {project.title}
               </h1>
 
-              <p className="mt-5 max-w-2xl text-base leading-7 text-slate-500">
-                Fabrication and erection work executed by SANDEEP ENTERPRISES.
+              <p className="mt-1 text-xs font-bold uppercase tracking-wider text-slate-500">
+                {project.category || "Fabrication & Erection"}
               </p>
             </div>
 
-            {/* PROJECT META */}
-            <div className="flex flex-wrap gap-3 lg:max-w-sm lg:justify-end">
+          </div>
 
-              {project.location && (
-                <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs font-semibold text-slate-600">
-                  <MapPin className="h-3.5 w-3.5 text-orange-500" />
-                  {project.location}
-                </div>
-              )}
+          {/* PROJECT INFORMATION */}
+          <div className="mt-5 flex flex-wrap items-center gap-x-7 gap-y-3 border-t border-slate-200 pt-4 text-sm text-slate-600">
 
-              {project.year && (
-                <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs font-semibold text-slate-600">
-                  <CalendarDays className="h-3.5 w-3.5 text-orange-500" />
-                  {project.year}
-                </div>
-              )}
-
-              <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs font-semibold text-slate-600">
-                <ImageIcon className="h-3.5 w-3.5 text-orange-500" />
-                {project.project_images.length}{" "}
-                {project.project_images.length === 1
-                  ? "Photo"
-                  : "Photos"}
+            {project.location && (
+              <div className="flex items-center gap-2">
+                <MapPin className="h-4 w-4 text-orange-500" />
+                <span>{project.location}</span>
               </div>
+            )}
 
+            {project.year && (
+              <div className="flex items-center gap-2">
+                <CalendarDays className="h-4 w-4 text-orange-500" />
+                <span>{project.year}</span>
+              </div>
+            )}
+
+            <div className="flex items-center gap-2">
+              <ImageIcon className="h-4 w-4 text-orange-500" />
+              <span>
+                {images.length}{" "}
+                {images.length === 1 ? "Photograph" : "Photographs"}
+              </span>
             </div>
+
           </div>
         </div>
       </section>
 
-      {/* ======================================================== */}
-      {/* COVER + PROJECT INFORMATION */}
-      {/* ======================================================== */}
+      {/* PROJECT OVERVIEW */}
+      <section className="bg-white">
+        <div className="mx-auto w-full max-w-[1500px] px-5 py-7 sm:px-8 lg:px-12">
 
-      <section className="bg-slate-50">
-        <div className="mx-auto max-w-7xl px-5 py-8 sm:px-6 sm:py-12 lg:px-8">
+          {/* SECTION HEADING */}
+          <div className="mb-5">
+            <p className="text-[11px] font-black uppercase tracking-[0.22em] text-orange-600">
+              Completed Work
+            </p>
 
-          <div className="grid gap-6 lg:grid-cols-[1fr_300px]">
+            <h2 className="mt-1 text-2xl font-black tracking-tight text-slate-950 sm:text-3xl">
+              Project Overview
+            </h2>
+          </div>
 
-            {/* COVER IMAGE */}
-            <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          {/* COVER PHOTO + WORK DESCRIPTION */}
+          <div className="grid items-stretch gap-5 lg:grid-cols-[0.85fr_1.15fr] xl:gap-6">
 
-              {coverImageUrl ? (
-                <div className="group relative overflow-hidden">
+            {/* COVER PHOTO */}
+            <div className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
 
-                  <img
-                    src={coverImageUrl}
-                    alt={`${project.title} cover photo`}
-                    className="aspect-[16/10] w-full object-cover transition duration-700 group-hover:scale-[1.02]"
-                  />
+              {coverImage ? (
+                <>
+                  <div className="relative h-[280px] overflow-hidden bg-slate-100 lg:h-[340px]">
 
-                  {/* COVER LABEL */}
-                  <div className="absolute left-5 top-5 inline-flex items-center gap-2 rounded-full bg-orange-500 px-4 py-2 text-[10px] font-black uppercase tracking-[0.15em] text-white shadow-lg">
-                    <span className="h-1.5 w-1.5 rounded-full bg-white" />
-                    Project Cover
+                    <img
+                      src={coverImage.publicUrl}
+                      alt={`${project.title} cover photograph`}
+                      className="h-full w-full object-cover"
+                    />
+
+                    <span className="absolute left-4 top-4 rounded-full bg-orange-500 px-3 py-1.5 text-[10px] font-black uppercase tracking-wider text-white shadow-md">
+                      Cover Photo
+                    </span>
+
                   </div>
 
-                </div>
+                  <div className="border-t border-slate-100 bg-white px-4 py-3">
+                    <p className="text-sm font-bold text-slate-700">
+                      {project.title}
+                    </p>
+
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      Main Project Photograph
+                    </p>
+                  </div>
+                </>
               ) : (
-                <div className="flex aspect-[16/10] flex-col items-center justify-center px-6 text-center">
-
-                  <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-orange-50 text-orange-500">
-                    <FolderOpen className="h-7 w-7" />
+                <div className="flex min-h-[280px] items-center justify-center bg-slate-50">
+                  <div className="text-center">
+                    <ImageIcon className="mx-auto h-10 w-10 text-slate-300" />
+                    <p className="mt-3 text-sm font-semibold text-slate-500">
+                      No cover photograph available
+                    </p>
                   </div>
-
-                  <h2 className="mt-5 text-lg font-black text-slate-800">
-                    No Cover Photo
-                  </h2>
-
-                  <p className="mt-2 max-w-sm text-sm leading-6 text-slate-500">
-                    A cover photo has not been selected for this project yet.
-                  </p>
-
                 </div>
               )}
 
             </div>
 
-            {/* PROJECT INFORMATION */}
-            <aside className="h-fit rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+            {/* WORK DESCRIPTION */}
+            <aside className="flex min-w-0 flex-col rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
 
+              {/* DESCRIPTION HEADING */}
               <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-orange-50 text-orange-500">
-                  <FolderOpen className="h-5 w-5" />
+
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-orange-600">
+                  <ImageIcon className="h-5 w-5" />
                 </div>
 
                 <div>
-                  <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400">
-                    Project
+                  <p className="text-[10px] font-black uppercase tracking-[0.18em] text-orange-600">
+                    Work Description
                   </p>
 
-                  <h2 className="mt-0.5 text-base font-black text-slate-900">
-                    Information
-                  </h2>
-                </div>
-              </div>
-
-              <div className="mt-7 divide-y divide-slate-100">
-
-                {/* WORK TYPE */}
-                <div className="pb-5">
-                  <p className="text-[10px] font-bold uppercase tracking-[0.15em] text-slate-400">
-                    Work Type
-                  </p>
-
-                  <p className="mt-2 text-sm font-semibold text-slate-800">
-                    {project.category || "Not provided"}
-                  </p>
-                </div>
-
-                {/* LOCATION */}
-                <div className="py-5">
-                  <p className="text-[10px] font-bold uppercase tracking-[0.15em] text-slate-400">
-                    Location
-                  </p>
-
-                  <p className="mt-2 flex items-start gap-2 text-sm font-semibold text-slate-800">
-                    <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-orange-500" />
-                    {project.location || "Not provided"}
-                  </p>
-                </div>
-
-                {/* YEAR */}
-                <div className="py-5">
-                  <p className="text-[10px] font-bold uppercase tracking-[0.15em] text-slate-400">
-                    Year
-                  </p>
-
-                  <p className="mt-2 flex items-center gap-2 text-sm font-semibold text-slate-800">
-                    <CalendarDays className="h-4 w-4 text-orange-500" />
-                    {project.year || "Not provided"}
-                  </p>
-                </div>
-
-                {/* PHOTOS */}
-                <div className="pt-5">
-                  <p className="text-[10px] font-bold uppercase tracking-[0.15em] text-slate-400">
-                    Project Photos
-                  </p>
-
-                  <p className="mt-2 flex items-center gap-2 text-sm font-semibold text-slate-800">
-                    <ImageIcon className="h-4 w-4 text-orange-500" />
-                    {project.project_images.length}{" "}
-                    {project.project_images.length === 1
-                      ? "Photo"
-                      : "Photos"}
-                  </p>
+                  <h3 className="text-xl font-black text-slate-950">
+                    About This Work
+                  </h3>
                 </div>
 
               </div>
+
+              <div className="my-5 h-px bg-slate-100" />
+
+              {/* DESCRIPTION TEXT */}
+              <p className="whitespace-pre-line text-sm leading-7 text-slate-600 sm:text-base">
+                {project.description ||
+                  "This project was completed by Sandeep Enterprises, involving fabrication and erection work with a focus on quality workmanship and reliable execution."}
+              </p>
+
+              {/* WORK CATEGORY */}
+              {project.category && (
+                <div className="mt-6 rounded-lg bg-slate-50 p-4">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    Type of Work
+                  </p>
+
+                  <p className="mt-1 text-sm font-bold text-slate-800">
+                    {project.category}
+                  </p>
+                </div>
+              )}
+
+              {/* ENQUIRY BUTTON */}
+              <a
+                href={whatsappUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-auto flex w-full items-center justify-center gap-2 rounded-lg bg-orange-500 px-4 py-3 text-sm font-bold text-white transition hover:bg-orange-600 lg:mt-8"
+              >
+                <MessageCircle className="h-4 w-4" />
+                Enquire About This Project
+              </a>
 
             </aside>
 
@@ -327,174 +302,77 @@ Location: ${project.location || "Not specified"}`
         </div>
       </section>
 
-      {/* ======================================================== */}
-      {/* PROJECT OVERVIEW */}
-      {/* ======================================================== */}
-
-      <section className="bg-white">
-        <div className="mx-auto max-w-7xl px-5 py-16 sm:px-6 sm:py-20 lg:px-8">
-
-          <div className="grid gap-12 lg:grid-cols-[180px_1fr]">
-
-            {/* LABEL */}
-            <div>
-              <p className="text-xs font-black uppercase tracking-[0.25em] text-orange-500">
-                Overview
-              </p>
-
-              <div className="mt-4 h-px w-12 bg-slate-200" />
-            </div>
-
-            {/* CONTENT */}
-            <div className="max-w-4xl">
-
-              <h2 className="text-3xl font-black tracking-tight text-slate-950 sm:text-4xl">
-                The Work
-              </h2>
-
-              {project.description ? (
-                <p className="mt-6 whitespace-pre-wrap text-base leading-8 text-slate-600">
-                  {project.description}
-                </p>
-              ) : (
-                <p className="mt-6 text-sm leading-7 text-slate-400">
-                  Project details will be updated soon.
-                </p>
-              )}
-
-            </div>
-
-          </div>
-        </div>
-      </section>
-
-      {/* ======================================================== */}
-      {/* ADDITIONAL PROJECT PHOTOS */}
-      {/* ======================================================== */}
-
+      {/* ADDITIONAL PROJECT PHOTOGRAPHS */}
       {additionalImages.length > 0 && (
-        <section className="border-t border-slate-200 bg-slate-50">
-          <div className="mx-auto max-w-7xl px-5 py-16 sm:px-6 sm:py-20 lg:px-8">
+        <section className="border-t border-slate-100 bg-[#fafafa]">
+          <div className="mx-auto w-full max-w-[1500px] px-5 py-8 sm:px-8 lg:px-12">
 
-            {/* SECTION HEADER */}
-            <div className="flex flex-col justify-between gap-5 border-b border-slate-200 pb-7 sm:flex-row sm:items-end">
+            {/* GALLERY HEADING */}
+            <div className="mb-6 flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
 
               <div>
-                <p className="text-xs font-bold uppercase tracking-[0.25em] text-orange-500">
+                <p className="text-[11px] font-black uppercase tracking-[0.22em] text-orange-600">
                   Project Gallery
                 </p>
 
-                <h2 className="mt-3 text-3xl font-black tracking-tight text-slate-950 sm:text-4xl">
-                  More from this project
+                <h2 className="mt-1 text-2xl font-black tracking-tight text-slate-950 sm:text-3xl">
+                  Additional Photographs
                 </h2>
+
+                <p className="mt-2 text-sm text-slate-500">
+                  More photographs of this completed project.
+                </p>
               </div>
 
-              <p className="text-sm text-slate-400">
-                {additionalImages.length}{" "}
-                {additionalImages.length === 1
-                  ? "additional photo"
-                  : "additional photos"}
-              </p>
+              <div className="inline-flex w-fit items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-600">
+                <Images className="h-4 w-4 text-orange-500" />
+                {additionalImages.length} Additional{" "}
+                {additionalImages.length === 1 ? "Photo" : "Photos"}
+              </div>
 
             </div>
 
-            {/* PHOTO GRID */}
-            <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {/* THREE PHOTOS PER ROW ON DESKTOP */}
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
 
-              {additionalImages.map((image) => {
-                const { data: publicUrlData } = supabase.storage
-                  .from("project-images")
-                  .getPublicUrl(image.storage_path);
+              {additionalImages.map((image, index) => (
+                <div
+                  key={image.id}
+                  className="group overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-md"
+                >
 
-                return (
-                  <div
-                    key={image.id}
-                    className="group overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
-                  >
-                    <div className="aspect-[4/3] overflow-hidden bg-slate-100">
+                  <div className="relative aspect-[4/3] overflow-hidden bg-slate-100">
 
-                      <img
-                        src={publicUrlData.publicUrl}
-                        alt={`${project.title} project photo`}
-                        className="h-full w-full object-cover transition duration-700 group-hover:scale-105"
-                      />
+                    <img
+                      src={image.publicUrl}
+                      alt={`${project.title} additional photograph ${index + 1}`}
+                      className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                    />
 
-                    </div>
+                    <span className="absolute left-3 top-3 rounded-full bg-white/95 px-3 py-1.5 text-[10px] font-black text-slate-700 shadow-sm">
+                      PHOTO {String(index + 2).padStart(2, "0")}
+                    </span>
+
                   </div>
-                );
-              })}
+
+                  <div className="border-t border-slate-100 px-4 py-3">
+                    <p className="text-sm font-bold text-slate-700">
+                      Project Photograph {index + 2}
+                    </p>
+                  </div>
+
+                </div>
+              ))}
 
             </div>
-          </div>
-        </section>
-      )}
-
-      {/* ======================================================== */}
-      {/* NO ADDITIONAL PHOTOS */}
-      {/* ======================================================== */}
-
-      {additionalImages.length === 0 && (
-        <section className="border-t border-slate-200 bg-slate-50">
-          <div className="mx-auto max-w-7xl px-5 py-14 text-center sm:px-6 lg:px-8">
-
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-white text-slate-300 shadow-sm">
-              <ImageIcon className="h-5 w-5" />
-            </div>
-
-            <p className="mt-4 text-sm font-semibold text-slate-500">
-              More photos from this project will be added soon.
-            </p>
 
           </div>
         </section>
       )}
 
-      {/* ======================================================== */}
-      {/* CTA */}
-      {/* ======================================================== */}
-
-      <section className="bg-orange-500 text-black">
-        <div className="mx-auto max-w-7xl px-5 py-16 sm:px-6 sm:py-20 lg:px-8">
-
-          <div className="grid gap-8 lg:grid-cols-[1fr_auto] lg:items-center">
-
-            <div>
-              <p className="text-xs font-black uppercase tracking-[0.25em]">
-                Have a Similar Requirement?
-              </p>
-
-              <h2 className="mt-3 max-w-3xl text-3xl font-black leading-tight sm:text-4xl">
-                Let's discuss your fabrication or erection project.
-              </h2>
-
-              <p className="mt-4 max-w-2xl text-sm leading-7 text-black/70">
-                Share your requirement, project location and scope of work
-                with SANDEEP ENTERPRISES.
-              </p>
-            </div>
-
-            <a
-              href={whatsappLink}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center justify-center gap-2 rounded-full bg-black px-7 py-3.5 text-sm font-bold text-white transition hover:bg-black/80"
-            >
-              <MessageCircle className="h-4 w-4" />
-              Discuss on WhatsApp
-              <ArrowRight className="h-4 w-4" />
-            </a>
-
-          </div>
-        </div>
-      </section>
-
-      {/* ======================================================== */}
-      {/* FOOTER */}
-      {/* ======================================================== */}
-
-      <Footer />
-
+      {/* FLOATING WHATSAPP BUTTON */}
       <WhatsAppButton />
+
     </main>
   );
 }
