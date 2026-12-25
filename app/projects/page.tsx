@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import {
   ArrowRight,
   CalendarDays,
@@ -198,10 +199,13 @@ export default async function ProjectsPage() {
                     <div className="relative aspect-[4/3] overflow-hidden bg-slate-100">
 
                       {project.coverImageUrl ? (
-                        <img
+                        <Image
                           src={project.coverImageUrl}
                           alt={`${project.title} project`}
-                          className="h-full w-full object-cover transition duration-700 group-hover:scale-105"
+                          fill
+                          unoptimized
+                          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                          className="object-cover transition duration-700 group-hover:scale-105"
                         />
                       ) : (
                         <div className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-slate-100 to-slate-200">
@@ -387,7 +391,7 @@ export default async function ProjectsPage() {
 
               <p className="mt-4 max-w-xl text-black/70">
                 Share your requirement with SANDEEP ENTERPRISES and
-                let's discuss the work.
+                Let&apos;s discuss the work.
               </p>
             </div>
 

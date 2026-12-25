@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import Image from "next/image";
 import {
   Image as ImageIcon,
   Images,
@@ -216,10 +217,16 @@ export default async function AdminGalleryPage() {
                   >
                     {/* IMAGE */}
                     <div className="relative aspect-[4/3] overflow-hidden bg-slate-100">
-                      <img
+                      <Image
                         src={image.publicUrl}
-                        alt={image.title || "Sandeep Enterprises gallery photo"}
-                        className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                        alt={
+                          image.title ||
+                          "Sandeep Enterprises gallery photo"
+                        }
+                        fill
+                        unoptimized
+                        sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+                        className="object-cover transition duration-500 group-hover:scale-105"
                       />
 
                       <span className="absolute left-3 top-3 rounded-md bg-slate-950/75 px-3 py-1.5 text-[9px] font-bold uppercase tracking-[0.15em] text-white backdrop-blur-sm">

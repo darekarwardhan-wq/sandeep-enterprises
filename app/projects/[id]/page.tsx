@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import { notFound } from "next/navigation";
 import {
   ArrowLeft,
@@ -207,10 +208,13 @@ export default async function ProjectDetailPage({
                 <>
                   <div className="relative h-[280px] overflow-hidden bg-slate-100 lg:h-[340px]">
 
-                    <img
+                    <Image
                       src={coverImage.publicUrl}
                       alt={`${project.title} cover photograph`}
-                      className="h-full w-full object-cover"
+                      fill
+                      unoptimized
+                      sizes="(max-width: 1024px) 100vw, 40vw"
+                      className="object-cover"
                     />
 
                     <span className="absolute left-4 top-4 rounded-full bg-orange-500 px-3 py-1.5 text-[10px] font-black uppercase tracking-wider text-white shadow-md">
@@ -343,10 +347,13 @@ export default async function ProjectDetailPage({
 
                   <div className="relative aspect-[4/3] overflow-hidden bg-slate-100">
 
-                    <img
+                    <Image
                       src={image.publicUrl}
                       alt={`${project.title} additional photograph ${index + 1}`}
-                      className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                      fill
+                      unoptimized
+                      sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                      className="object-cover transition duration-500 group-hover:scale-105"
                     />
 
                     <span className="absolute left-3 top-3 rounded-full bg-white/95 px-3 py-1.5 text-[10px] font-black text-slate-700 shadow-sm">

@@ -1,3 +1,4 @@
+import Image from "next/image";
 import {
   CalendarDays,
   FolderOpen,
@@ -17,8 +18,6 @@ import { createClient } from "@/lib/supabase/server";
 import AdminSidebar from "../../../components/admin/AdminSidebar";
 import AdminMobileNav from "../../../components/admin/AdminMobileNav";
 import ProjectDeleteButton from "../../../components/admin/ProjectDeleteButton";
-import ProjectImageDeleteButton from "@/components/admin/ProjectImageDeleteButton";
-import ProjectCoverButton from "@/components/admin/ProjectCoverButton";
 
 export default async function AdminProjectsPage() {
   const supabase = await createClient();
@@ -345,10 +344,13 @@ export default async function AdminProjectsPage() {
                                       className="group overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition-shadow hover:shadow-md"
                                     >
                                       <div className="relative h-44 overflow-hidden bg-slate-100">
-                                        <img
+                                        <Image
                                           src={publicUrl}
                                           alt={`${project.title} project photo`}
-                                          className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                                          fill
+                                          unoptimized
+                                          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+                                          className="object-cover transition duration-500 group-hover:scale-105"
                                         />
 
                                         {isCover && (

@@ -8,6 +8,7 @@ import {
   type DragEvent,
   type FormEvent,
 } from "react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import {
   CheckCircle2,
@@ -579,10 +580,13 @@ export default function ProjectForm() {
                     }`}
                   >
                     <div className="relative aspect-[4/3] bg-slate-100">
-                      <img
+                      <Image
                         src={photo.previewUrl}
                         alt={`Selected project photo ${index + 1}`}
-                        className="h-full w-full object-cover"
+                        fill
+                        unoptimized
+                        sizes="(max-width: 640px) 100vw, 50vw"
+                        className="object-cover"
                       />
 
                       {isCover && (

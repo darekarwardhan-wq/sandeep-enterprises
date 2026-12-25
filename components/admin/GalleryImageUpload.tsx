@@ -2,6 +2,8 @@
 
 import { useRef, useState, useEffect } from "react";
 import type { ChangeEvent, DragEvent } from "react";
+import Image from "next/image";
+
 import {
   CheckCircle2,
   ImagePlus,
@@ -28,17 +30,18 @@ export default function GalleryImageUpload() {
 
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
 
+  // Clean up the previous preview URL when it changes or component unmounts.
   useEffect(() => {
-    if (!file) {
-      setPreviewUrl(null);
-      return;
-    }
+    return () => {
+      if (previewUrl) {
+        URL.revokeObjectURL(previewUrl);
+      }
+    };
+  }, [previewUrl]);
 
-    const objectUrl = URL.createObjectURL(file);
-    setPreviewUrl(objectUrl);
-
-    return () => URL.revokeObjectURL(objectUrl);
-  }, [file]);
+  // ============================================================
+  // FILE VALIDATION
+  // ============================================================
 
   function validateFile(selectedFile: File): boolean {
     const allowedTypes = [
@@ -60,6 +63,10 @@ export default function GalleryImageUpload() {
     return true;
   }
 
+  // ============================================================
+  // SELECT FILE
+  // ============================================================
+
   function selectFile(selectedFile?: File) {
     setMessage("");
     setError("");
@@ -68,6 +75,7 @@ export default function GalleryImageUpload() {
 
     if (!validateFile(selectedFile)) {
       setFile(null);
+      setPreviewUrl(null);
 
       if (fileInputRef.current) {
         fileInputRef.current.value = "";
@@ -77,6 +85,7 @@ export default function GalleryImageUpload() {
     }
 
     setFile(selectedFile);
+    setPreviewUrl(URL.createObjectURL(selectedFile));
   }
 
   function handleFileChange(
@@ -84,6 +93,10 @@ export default function GalleryImageUpload() {
   ) {
     selectFile(event.target.files?.[0]);
   }
+
+  // ============================================================
+  // DRAG AND DROP
+  // ============================================================
 
   function handleDragOver(event: DragEvent<HTMLDivElement>) {
     event.preventDefault();
@@ -97,6 +110,7 @@ export default function GalleryImageUpload() {
   function handleDragLeave(event: DragEvent<HTMLDivElement>) {
     event.preventDefault();
     event.stopPropagation();
+
     setDragging(false);
   }
 
@@ -109,11 +123,17 @@ export default function GalleryImageUpload() {
     if (uploading) return;
 
     const droppedFile = event.dataTransfer.files?.[0];
+
     selectFile(droppedFile);
   }
 
+  // ============================================================
+  // REMOVE SELECTED FILE
+  // ============================================================
+
   function removeSelectedFile() {
     setFile(null);
+    setPreviewUrl(null);
     setMessage("");
     setError("");
 
@@ -121,6 +141,10 @@ export default function GalleryImageUpload() {
       fileInputRef.current.value = "";
     }
   }
+
+  // ============================================================
+  // UPLOAD GALLERY IMAGE
+  // ============================================================
 
   async function handleUpload() {
     if (!file) {
@@ -155,6 +179,7 @@ export default function GalleryImageUpload() {
 
       storagePath = `gallery/${uniqueName}`;
 
+      // Upload image to Supabase Storage.
       const { error: uploadError } = await supabase.storage
         .from("gallery-images")
         .upload(storagePath, file, {
@@ -168,6 +193,7 @@ export default function GalleryImageUpload() {
 
       storageUploadCompleted = true;
 
+      // Save image information in the database.
       const { error: databaseError } = await supabase
         .from("gallery_images")
         .insert({
@@ -180,7 +206,9 @@ export default function GalleryImageUpload() {
         throw databaseError;
       }
 
+      // Reset form after successful upload.
       setFile(null);
+      setPreviewUrl(null);
       setTitle("");
       setDescription("");
 
@@ -195,6 +223,7 @@ export default function GalleryImageUpload() {
     } catch (uploadError) {
       console.error("Gallery upload error:", uploadError);
 
+      // Remove uploaded storage file if database insertion fails.
       if (storageUploadCompleted && storagePath) {
         const { error: cleanupError } = await supabase.storage
           .from("gallery-images")
@@ -214,10 +243,15 @@ export default function GalleryImageUpload() {
     }
   }
 
+  // ============================================================
+  // UI
+  // ============================================================
+
   return (
     <div className="w-full space-y-5">
 
       {/* WORK TITLE */}
+
       <div>
         <label className="mb-2 block text-sm font-bold text-slate-800">
           Work Title <span className="text-red-500">*</span>
@@ -235,6 +269,7 @@ export default function GalleryImageUpload() {
       </div>
 
       {/* WORK DESCRIPTION */}
+
       <div>
         <label className="mb-2 block text-sm font-bold text-slate-800">
           Work Description <span className="text-red-500">*</span>
@@ -256,6 +291,7 @@ export default function GalleryImageUpload() {
       </div>
 
       {/* FILE INPUT */}
+
       <input
         ref={fileInputRef}
         id="gallery-photo-upload"
@@ -267,6 +303,7 @@ export default function GalleryImageUpload() {
       />
 
       {/* DRAG AND DROP AREA */}
+
       <div
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
@@ -282,13 +319,20 @@ export default function GalleryImageUpload() {
         {file && previewUrl ? (
           <div className="space-y-3">
 
-            <div className="relative overflow-hidden rounded-lg bg-white">
-              <img
+            {/* IMAGE PREVIEW */}
+
+            <div className="relative h-64 overflow-hidden rounded-lg bg-white">
+              <Image
                 src={previewUrl}
                 alt="Selected gallery preview"
-                className="mx-auto max-h-64 w-full object-contain"
+                fill
+                unoptimized
+                sizes="100vw"
+                className="object-contain"
               />
             </div>
+
+            {/* FILE INFORMATION */}
 
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">
@@ -347,6 +391,7 @@ export default function GalleryImageUpload() {
       </div>
 
       {/* UPLOAD BUTTON */}
+
       <button
         type="button"
         onClick={handleUpload}
@@ -362,7 +407,8 @@ export default function GalleryImageUpload() {
         JPG, PNG or WEBP · Maximum 5 MB per image
       </p>
 
-      {/* SUCCESS */}
+      {/* SUCCESS MESSAGE */}
+
       {message && (
         <div className="flex items-center gap-2 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm font-semibold text-green-700">
           <CheckCircle2 className="h-4 w-4 shrink-0" />
@@ -370,7 +416,8 @@ export default function GalleryImageUpload() {
         </div>
       )}
 
-      {/* ERROR */}
+      {/* ERROR MESSAGE */}
+
       {error && (
         <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-600">
           {error}

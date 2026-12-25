@@ -245,7 +245,7 @@ export default function AboutPage() {
             </p>
 
             <h2 className="mt-4 text-4xl font-black sm:text-5xl">
-              Let's talk
+              Let&apos;s talk
               <br />
               <span className="text-orange-500">about your work.</span>
             </h2>
@@ -333,7 +333,7 @@ export default function AboutPage() {
               </h2>
 
               <p className="mt-4 max-w-xl text-black/70">
-                Let's discuss your requirement and understand the work
+                Let&apos;s discuss your requirement and understand the work
                 involved.
               </p>
             </div>

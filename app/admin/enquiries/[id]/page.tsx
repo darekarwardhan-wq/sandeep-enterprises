@@ -368,7 +368,7 @@ Please let us know a convenient time to discuss the project.`
                   </p>
 
                   <p className="mt-1 text-sm text-slate-500">
-                    Customer's project requirement.
+                    Customer&apos;s project requirement.
                   </p>
                 </div>
               </div>

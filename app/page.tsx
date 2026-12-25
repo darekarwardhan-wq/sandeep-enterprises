@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -303,65 +304,65 @@ export default async function Home() {
     console.error("Homepage gallery fetch error:", galleryError);
   }
 
- // ============================================================
-// ADMIN-UPLOADED GALLERY PHOTOS
-// Latest uploaded photo appears first.
-// ============================================================
+  // ============================================================
+  // ADMIN-UPLOADED GALLERY PHOTOS
+  // Latest uploaded photo appears first.
+  // ============================================================
 
-const uploadedGalleryItems: GalleryItem[] = (
-  (uploadedGalleryData as UploadedGalleryImage[] | null) ?? []
-).map((item) => {
-  const { data } = supabase.storage
-    .from("gallery-images")
-    .getPublicUrl(item.storage_path);
+  const uploadedGalleryItems: GalleryItem[] = (
+    (uploadedGalleryData as UploadedGalleryImage[] | null) ?? []
+  ).map((item) => {
+    const { data } = supabase.storage
+      .from("gallery-images")
+      .getPublicUrl(item.storage_path);
 
-  return {
-    id: `uploaded-${item.id}`,
-    number: "", // Assigned below
-    title: item.title?.trim() || "Gallery Work",
-    image: data.publicUrl,
-    description:
-      item.description?.trim() ||
-      "Industrial work by Sandeep Enterprises.",
-    category: "Recently Added",
-  };
-});
+    return {
+      id: `uploaded-${item.id}`,
+      number: "",
+      title: item.title?.trim() || "Gallery Work",
+      image: data.publicUrl,
+      description:
+        item.description?.trim() ||
+        "Industrial work by Sandeep Enterprises.",
+      category: "Recently Added",
+    };
+  });
 
-// ============================================================
-// EXISTING STATIC GALLERY PHOTOS
-// ============================================================
+  // ============================================================
+  // EXISTING STATIC GALLERY PHOTOS
+  // ============================================================
 
-const staticGalleryItems: GalleryItem[] = galleryServices.map(
-  (item) => ({
-    id: `static-${item.number}`,
-    number: "", // Assigned below
-    title: item.title,
-    image: item.image,
-    description: item.description,
-    category: "Industrial Services",
-  })
-);
+  const staticGalleryItems: GalleryItem[] = galleryServices.map(
+    (item) => ({
+      id: `static-${item.number}`,
+      number: "",
+      title: item.title,
+      image: item.image,
+      description: item.description,
+      category: "Industrial Services",
+    })
+  );
 
-// ============================================================
-// COMBINE ALL PHOTOS
-// UPLOADED PHOTOS FIRST, STATIC PHOTOS AFTERWARDS
-// ============================================================
+  // ============================================================
+  // COMBINE ALL PHOTOS
+  // UPLOADED PHOTOS FIRST, STATIC PHOTOS AFTERWARDS
+  // ============================================================
 
-const combinedGalleryItems = [
-  ...uploadedGalleryItems,
-  ...staticGalleryItems,
-];
+  const combinedGalleryItems = [
+    ...uploadedGalleryItems,
+    ...staticGalleryItems,
+  ];
 
-// ============================================================
-// AUTOMATIC CONTINUOUS NUMBERING
-// ============================================================
+  // ============================================================
+  // AUTOMATIC CONTINUOUS NUMBERING
+  // ============================================================
 
-const galleryItems: GalleryItem[] = combinedGalleryItems.map(
-  (item, index) => ({
-    ...item,
-    number: String(index + 1).padStart(2, "0"),
-  })
-);
+  const galleryItems: GalleryItem[] = combinedGalleryItems.map(
+    (item, index) => ({
+      ...item,
+      number: String(index + 1).padStart(2, "0"),
+    })
+  );
 
   return (
     <main className="min-h-screen bg-white text-[#111111]">
@@ -446,10 +447,13 @@ const galleryItems: GalleryItem[] = combinedGalleryItems.map(
 
           <div className="relative min-h-[360px] sm:min-h-[460px] lg:min-h-[550px]">
             <div className="animate-hero-image group absolute inset-x-0 top-0 mx-auto h-[340px] w-full max-w-[520px] overflow-hidden border border-orange-500/20 bg-[#F7F7F5] shadow-xl shadow-black/10 sm:h-[440px] lg:right-0 lg:top-1/2 lg:mx-0 lg:h-[520px] lg:w-[520px] lg:-translate-y-1/2">
-              <img
+              <Image
                 src="/images/hero.png"
                 alt="Sandeep Enterprises industrial fabrication work"
-                className="project-image h-full w-full object-cover"
+                fill
+                priority
+                sizes="(max-width: 640px) 100vw, (max-width: 1024px) 520px, 520px"
+                className="project-image object-cover"
               />
 
               <div className="absolute inset-0 bg-gradient-to-t from-black/20 via-transparent to-transparent" />
@@ -783,11 +787,13 @@ const galleryItems: GalleryItem[] = combinedGalleryItems.map(
                 >
                   <div className="relative aspect-[4/3] overflow-hidden bg-slate-100">
                     {project.coverImageUrl ? (
-                      <img
+                      <Image
                         src={project.coverImageUrl}
                         alt={`${project.title} project`}
-                        loading="lazy"
-                        className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                        fill
+                        unoptimized
+                        sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                        className="object-cover transition-transform duration-500 group-hover:scale-105"
                       />
                     ) : (
                       <div className="flex h-full w-full flex-col items-center justify-center text-slate-400">
@@ -906,11 +912,13 @@ const galleryItems: GalleryItem[] = combinedGalleryItems.map(
                 className="group overflow-hidden rounded-2xl border border-black/10 bg-white transition-all duration-300 hover:-translate-y-1 hover:shadow-xl"
               >
                 <div className="relative aspect-[4/3] overflow-hidden bg-gray-100">
-                  <img
+                  <Image
                     src={item.image}
                     alt={item.title}
-                    loading="lazy"
-                    className="project-image h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                    fill
+                    unoptimized
+                    sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                    className="project-image object-cover transition-transform duration-500 group-hover:scale-105"
                   />
 
                   <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent opacity-70 transition-opacity duration-300 group-hover:opacity-100" />
@@ -971,7 +979,7 @@ const galleryItems: GalleryItem[] = combinedGalleryItems.map(
               </p>
 
               <h2 className="mt-4 max-w-3xl text-4xl font-black leading-tight sm:text-5xl">
-                Let's discuss your fabrication, maintenance or manpower
+                Let&apos;s discuss your fabrication, maintenance or manpower
                 requirement.
               </h2>
 

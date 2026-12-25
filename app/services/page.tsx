@@ -420,7 +420,7 @@ export default function ServicesPage() {
               </p>
 
               <h2 className="mt-3 max-w-2xl text-3xl font-black leading-tight sm:text-4xl">
-                Tell us what you need. We'll discuss the work with you.
+                Tell us what you need. We&apos;ll discuss the work with you.
               </h2>
 
               <p className="mt-4 max-w-xl text-black/70">

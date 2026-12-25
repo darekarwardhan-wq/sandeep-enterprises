@@ -1,3 +1,4 @@
+import Image from "next/image";
 import {
   ArrowRight,
   Image as ImageIcon,
@@ -223,12 +224,15 @@ export default async function GalleryPage() {
                 {/* IMAGE */}
 
                 <div className="relative aspect-[4/3] overflow-hidden bg-slate-100">
-                  <img
+                  <Image
                     src={image.publicUrl}
                     alt={`Sandeep Enterprises industrial work ${
                       index + 1
                     }`}
-                    className="h-full w-full object-cover transition duration-700 ease-out group-hover:scale-105"
+                    fill
+                    unoptimized
+                    sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                    className="object-cover transition duration-700 ease-out group-hover:scale-105"
                   />
 
                   {/* IMAGE NUMBER */}

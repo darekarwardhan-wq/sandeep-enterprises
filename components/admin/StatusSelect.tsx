@@ -5,8 +5,10 @@ import {
   useRef,
   useState,
 } from "react";
+
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
+
 import {
   Check,
   ChevronDown,
@@ -16,6 +18,10 @@ import {
 } from "lucide-react";
 
 import { createClient } from "../../lib/supabase/client";
+
+// ============================================================
+// STATUS CONFIGURATION
+// ============================================================
 
 const statuses = [
   "new",
@@ -66,6 +72,10 @@ const statusStyles: Record<
   },
 };
 
+// ============================================================
+// INTERFACES
+// ============================================================
+
 interface StatusSelectProps {
   enquiryId: number;
   initialStatus: string;
@@ -77,6 +87,10 @@ interface DropdownPosition {
   width: number;
   openUp: boolean;
 }
+
+// ============================================================
+// COMPONENT
+// ============================================================
 
 export default function StatusSelect({
   enquiryId,
@@ -103,22 +117,11 @@ export default function StatusSelect({
   const [open, setOpen] =
     useState(false);
 
-  const [mounted, setMounted] =
-    useState(false);
-
   const [position, setPosition] =
     useState<DropdownPosition | null>(null);
 
   const buttonRef =
     useRef<HTMLButtonElement>(null);
-
-  // ============================================================
-  // CLIENT MOUNT
-  // ============================================================
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   // ============================================================
   // CALCULATE DROPDOWN POSITION
@@ -158,6 +161,7 @@ export default function StatusSelect({
 
     // Prevent the menu from going outside
     // the right side of the screen.
+
     if (
       left + menuWidth >
       window.innerWidth - 16
@@ -170,6 +174,7 @@ export default function StatusSelect({
 
     // Prevent the menu from going
     // outside the left side.
+
     if (left < 16) {
       left = 16;
     }
@@ -188,11 +193,8 @@ export default function StatusSelect({
 
   useEffect(() => {
     if (!open) {
-      setPosition(null);
       return;
     }
-
-    updatePosition();
 
     function handleScroll() {
       updatePosition();
@@ -423,8 +425,8 @@ export default function StatusSelect({
 
   const dropdown =
     open &&
-    mounted &&
     position &&
+    typeof document !== "undefined" &&
     createPortal(
       <div
         id={`status-dropdown-${enquiryId}`}
@@ -436,6 +438,7 @@ export default function StatusSelect({
         }}
       >
         <div className="overflow-hidden rounded-xl border border-slate-200 bg-white p-1.5 shadow-2xl shadow-slate-900/10 ring-1 ring-black/5">
+
           {statuses.map((item) => {
             const active =
               item === status;
@@ -467,9 +470,7 @@ export default function StatusSelect({
                 >
                   <StatusIcon
                     currentStatus={item}
-                    className={
-                      itemStyle.icon
-                    }
+                    className={itemStyle.icon}
                   />
                 </span>
 
@@ -490,6 +491,7 @@ export default function StatusSelect({
               </button>
             );
           })}
+
         </div>
       </div>,
       document.body
@@ -502,6 +504,7 @@ export default function StatusSelect({
   return (
     <>
       <div className="flex min-w-[150px] flex-col gap-1">
+
         <button
           ref={buttonRef}
           type="button"
@@ -510,14 +513,18 @@ export default function StatusSelect({
               return;
             }
 
-            setOpen(
-              (current) => !current
-            );
+            if (!open) {
+              updatePosition();
+              setOpen(true);
+            } else {
+              setOpen(false);
+            }
           }}
           disabled={updating}
           className={`flex w-full items-center justify-between gap-3 rounded-lg border px-3 py-2 text-xs font-semibold shadow-sm transition-all focus:outline-none focus:ring-2 focus:ring-orange-500/10 disabled:cursor-not-allowed disabled:opacity-60 ${currentStyle.button}`}
         >
           <span className="flex min-w-0 items-center gap-2">
+
             <span
               className={`h-1.5 w-1.5 shrink-0 rounded-full ${currentStyle.dot}`}
             />
@@ -527,6 +534,7 @@ export default function StatusSelect({
                 ? "Updating..."
                 : statusLabels[status]}
             </span>
+
           </span>
 
           <ChevronDown
@@ -534,11 +542,10 @@ export default function StatusSelect({
               open
                 ? "rotate-180"
                 : ""
-            } ${
-              currentStyle.icon
-            }`}
+            } ${currentStyle.icon}`}
             strokeWidth={2}
           />
+
         </button>
 
         {error && (
@@ -546,6 +553,7 @@ export default function StatusSelect({
             {error}
           </span>
         )}
+
       </div>
 
       {dropdown}

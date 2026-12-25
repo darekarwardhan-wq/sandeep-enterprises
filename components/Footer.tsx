@@ -1,4 +1,5 @@
 import Image from "next/image";
+import Link from "next/link";
 import { MapPin } from "lucide-react";
 
 export default function Footer() {
@@ -12,14 +13,12 @@ export default function Footer() {
   return (
     <footer className="bg-[#111111] text-white">
       <div className="mx-auto max-w-7xl px-5 py-12 sm:px-6 lg:px-8">
-
         {/* MAIN FOOTER GRID */}
         <div className="grid gap-10 md:grid-cols-3">
-
           {/* COMPANY */}
           <div>
             {/* COMPANY LOGO */}
-            <a href="/" className="inline-block">
+            <Link href="/" className="inline-block">
               <div className="rounded-xl bg-white p-3 shadow-sm">
                 <Image
                   src="/images/logo.png"
@@ -29,7 +28,7 @@ export default function Footer() {
                   className="h-auto w-[150px] object-contain"
                 />
               </div>
-            </a>
+            </Link>
 
             <p className="mt-5 max-w-sm text-sm leading-7 text-gray-400">
               Fabrication and erection solutions backed by more than 25 years
@@ -42,7 +41,6 @@ export default function Footer() {
             <p className="font-bold text-white">Contact</p>
 
             <div className="mt-4 space-y-3 text-sm text-gray-400">
-
               {/* PHONE */}
               <p>
                 <a
@@ -62,7 +60,6 @@ export default function Footer() {
                   sandeepenterprises4851@gmail.com
                 </a>
               </p>
-
             </div>
           </div>
 
@@ -87,14 +84,11 @@ export default function Footer() {
               Get Directions
             </a>
           </div>
-
         </div>
 
         {/* BOTTOM FOOTER */}
         <div className="mt-10 border-t border-white/10 pt-6">
-
           <div className="flex flex-col gap-3 text-xs text-gray-500 sm:flex-row sm:items-center sm:justify-between">
-
             {/* COPYRIGHT */}
             <p>
               © {new Date().getFullYear()} Sandeep Enterprises. All Rights
@@ -108,11 +102,8 @@ export default function Footer() {
                 Wardhan Darekar
               </span>
             </p>
-
           </div>
-
         </div>
-
       </div>
     </footer>
   );

@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "../../../lib/supabase/client";
 
@@ -48,13 +49,11 @@ export default function AdminLoginPage() {
     });
 
     if (loginError) {
-  console.error("Supabase login error:", loginError);
-
-  setError(loginError.message);
-
-  setLoading(false);
-  return;
-}
+      console.error("Supabase login error:", loginError);
+      setError(loginError.message);
+      setLoading(false);
+      return;
+    }
 
     router.replace("/admin/dashboard");
     router.refresh();
@@ -65,7 +64,7 @@ export default function AdminLoginPage() {
       {/* LEFT SIDE */}
       <section className="hidden w-1/2 bg-[#111111] lg:flex lg:flex-col lg:justify-between">
         <div className="p-10">
-          <a href="/" className="inline-block">
+          <Link href="/" className="inline-block">
             <div className="text-xl font-black tracking-[0.12em] text-white">
               SANDEEP{" "}
               <span className="text-orange-500">ENTERPRISES</span>
@@ -74,7 +73,7 @@ export default function AdminLoginPage() {
             <div className="mt-1 text-[9px] font-medium tracking-[0.35em] text-gray-500">
               FABRICATION • ERECTION
             </div>
-          </a>
+          </Link>
         </div>
 
         <div className="px-10 pb-16">
@@ -106,7 +105,7 @@ export default function AdminLoginPage() {
         <div className="w-full max-w-md">
           {/* MOBILE LOGO */}
           <div className="mb-10 text-center lg:hidden">
-            <a href="/" className="inline-block">
+            <Link href="/" className="inline-block">
               <div className="text-xl font-black tracking-[0.12em]">
                 SANDEEP{" "}
                 <span className="text-orange-500">ENTERPRISES</span>
@@ -115,7 +114,7 @@ export default function AdminLoginPage() {
               <div className="mt-1 text-[8px] font-medium tracking-[0.35em] text-gray-500">
                 FABRICATION • ERECTION
               </div>
-            </a>
+            </Link>
           </div>
 
           {/* LOGIN CARD */}
@@ -209,12 +208,12 @@ export default function AdminLoginPage() {
 
             {/* BACK TO WEBSITE */}
             <div className="mt-7 border-t border-black/10 pt-6 text-center">
-              <a
+              <Link
                 href="/"
                 className="text-sm font-medium text-gray-500 transition hover:text-orange-500"
               >
                 ← Back to website
-              </a>
+              </Link>
             </div>
           </div>
 

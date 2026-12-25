@@ -7,6 +7,7 @@ import {
   type DragEvent,
 } from "react";
 
+import Image from "next/image";
 import { createPortal } from "react-dom";
 
 import {
@@ -467,10 +468,13 @@ export default function GalleryImageEditButton({
             >
               <div className="relative flex min-h-[220px] items-center justify-center bg-slate-100 sm:min-h-[280px]">
                 {previewUrl ? (
-                  <img
+                  <Image
                     src={previewUrl}
                     alt="Gallery photo preview"
-                    className={`max-h-[350px] w-full object-contain transition-opacity ${
+                    width={1200}
+                    height={800}
+                    unoptimized
+                    className={`max-h-[350px] h-auto w-full object-contain transition-opacity ${
                       isDragging ? "opacity-30" : "opacity-100"
                     }`}
                   />

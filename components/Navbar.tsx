@@ -1,7 +1,9 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useEffect, useState } from "react";
+import type { MouseEvent } from "react";
 
 const whatsappNumber = "919822193954";
 
@@ -25,22 +27,28 @@ export default function Navbar() {
   const [activeSection, setActiveSection] = useState("home");
   const [scrolled, setScrolled] = useState(false);
 
+  // Detect the active section while scrolling.
   useEffect(() => {
     const handleScroll = () => {
       setScrolled(window.scrollY > 20);
 
-      const sections = navLinks
-        .map((link) => document.getElementById(link.section))
-        .filter(
-          (section): section is HTMLElement => section !== null
-        );
-
+      const marker = window.scrollY + 140;
       let currentSection = "home";
 
-      for (const section of sections) {
-        if (section.getBoundingClientRect().top <= 150) {
-          currentSection = section.id;
+      for (const link of navLinks) {
+        const section = document.getElementById(link.section);
+
+        if (section && section.offsetTop <= marker) {
+          currentSection = link.section;
         }
+      }
+
+      const atBottom =
+        window.innerHeight + window.scrollY >=
+        document.documentElement.scrollHeight - 5;
+
+      if (atBottom) {
+        currentSection = "contact";
       }
 
       setActiveSection(currentSection);
@@ -52,36 +60,82 @@ export default function Navbar() {
       passive: true,
     });
 
+    window.addEventListener("resize", handleScroll);
+
     return () => {
       window.removeEventListener("scroll", handleScroll);
+      window.removeEventListener("resize", handleScroll);
     };
   }, []);
 
-  // Handle direct links such as /#gallery.
+  // Handle direct section links and browser navigation.
   useEffect(() => {
-    if (window.location.pathname !== "/" || !window.location.hash) {
-      return;
-    }
+    const scrollToHash = () => {
+      if (window.location.pathname !== "/") {
+        return;
+      }
 
-    const sectionId = decodeURIComponent(
-      window.location.hash.substring(1)
-    );
+      const sectionId = decodeURIComponent(
+        window.location.hash.substring(1)
+      );
 
-    const timeout = window.setTimeout(() => {
+      if (!sectionId) {
+        setActiveSection("home");
+        return;
+      }
+
       const target = document.getElementById(sectionId);
 
       if (target) {
+        setActiveSection(sectionId);
+
         target.scrollIntoView({
           behavior: "smooth",
           block: "start",
         });
-
-        setActiveSection(sectionId);
       }
-    }, 300);
+    };
 
-    return () => window.clearTimeout(timeout);
+    const timeout = window.setTimeout(scrollToHash, 300);
+
+    window.addEventListener("popstate", scrollToHash);
+
+    return () => {
+      window.clearTimeout(timeout);
+      window.removeEventListener("popstate", scrollToHash);
+    };
   }, []);
+
+  // Handle navigation clicks.
+  function handleNavigation(
+    event: MouseEvent<HTMLAnchorElement>,
+    section: string
+  ) {
+    setMenuOpen(false);
+
+    if (window.location.pathname !== "/") {
+      return;
+    }
+
+    const target = document.getElementById(section);
+
+    if (!target) {
+      return;
+    }
+
+    event.preventDefault();
+
+    const nextUrl = section === "home" ? "/" : `/#${section}`;
+
+    window.history.pushState(null, "", nextUrl);
+
+    setActiveSection(section);
+
+    target.scrollIntoView({
+      behavior: "smooth",
+      block: "start",
+    });
+  }
 
   function closeMenu() {
     setMenuOpen(false);
@@ -95,9 +149,9 @@ export default function Navbar() {
     >
       <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-3 sm:px-6 lg:px-8">
         {/* LOGO */}
-        <a
+        <Link
           href="/#home"
-          onClick={closeMenu}
+          onClick={(event) => handleNavigation(event, "home")}
           className="group flex shrink-0 items-center"
           aria-label="Sandeep Enterprises - Home"
         >
@@ -120,35 +174,38 @@ export default function Navbar() {
               FABRICATION • ERECTION
             </div>
           </div>
-        </a>
+        </Link>
 
         {/* DESKTOP NAVIGATION */}
         <nav
           aria-label="Main navigation"
           className="hidden items-center gap-4 text-sm text-gray-700 lg:flex xl:gap-6"
         >
-          {navLinks.map((link) => (
-            <a
-              key={link.name}
-              href={link.href}
-              onClick={closeMenu}
-              className={`relative whitespace-nowrap py-2 font-medium transition-colors duration-200 hover:text-orange-500 ${
-                activeSection === link.section
-                  ? "text-orange-500"
-                  : "text-gray-700"
-              }`}
-            >
-              {link.name}
+          {navLinks.map((link) => {
+            const isActive = activeSection === link.section;
 
-              <span
-                className={`absolute bottom-0 left-0 h-0.5 rounded-full bg-orange-500 transition-all duration-300 ${
-                  activeSection === link.section
-                    ? "w-full"
-                    : "w-0"
+            return (
+              <a
+                key={link.name}
+                href={link.href}
+                onClick={(event) =>
+                  handleNavigation(event, link.section)
+                }
+                aria-current={isActive ? "location" : undefined}
+                className={`relative whitespace-nowrap py-2 font-medium transition-colors duration-200 hover:text-orange-500 ${
+                  isActive ? "text-orange-500" : "text-gray-700"
                 }`}
-              />
-            </a>
-          ))}
+              >
+                {link.name}
+
+                <span
+                  className={`absolute bottom-0 left-0 h-0.5 rounded-full bg-orange-500 transition-all duration-300 ${
+                    isActive ? "w-full" : "w-0"
+                  }`}
+                />
+              </a>
+            );
+          })}
         </nav>
 
         {/* DESKTOP WHATSAPP */}
@@ -202,21 +259,35 @@ export default function Navbar() {
           className="mx-auto max-w-7xl px-5 py-4 sm:px-6"
         >
           <div className="flex flex-col">
-            {navLinks.map((link) => (
-              <a
-                key={link.name}
-                href={link.href}
-                tabIndex={menuOpen ? 0 : -1}
-                onClick={closeMenu}
-                className={`border-b border-black/10 py-4 text-sm font-medium transition-colors duration-200 hover:text-orange-500 ${
-                  activeSection === link.section
-                    ? "text-orange-500"
-                    : "text-gray-700"
-                }`}
-              >
-                {link.name}
-              </a>
-            ))}
+            {navLinks.map((link) => {
+              const isActive = activeSection === link.section;
+
+              return (
+                <a
+                  key={link.name}
+                  href={link.href}
+                  tabIndex={menuOpen ? 0 : -1}
+                  onClick={(event) =>
+                    handleNavigation(event, link.section)
+                  }
+                  aria-current={isActive ? "location" : undefined}
+                  className={`border-b border-black/10 py-4 text-sm font-medium transition-colors duration-200 hover:text-orange-500 ${
+                    isActive ? "text-orange-500" : "text-gray-700"
+                  }`}
+                >
+                  <span className="flex items-center justify-between">
+                    {link.name}
+
+                    {isActive && (
+                      <span
+                        className="h-1.5 w-1.5 rounded-full bg-orange-500"
+                        aria-hidden="true"
+                      />
+                    )}
+                  </span>
+                </a>
+              );
+            })}
           </div>
 
           <a
