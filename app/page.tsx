@@ -10,6 +10,7 @@ import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
 import WhatsAppButton from "../components/WhatsAppButton";
 import { createClient } from "@/lib/supabase/server";
+import ServiceFlipCard from "@/components/ServiceFlipCard";
 
 const whatsappNumber = "919822193954";
 
@@ -20,93 +21,7 @@ const whatsappMessage = encodeURIComponent(
 const whatsappLink = `https://wa.me/${whatsappNumber}?text=${whatsappMessage}`;
 
 // =========================================================
-// SERVICES - TEXT BASED
-// =========================================================
-
-const services = [
-  {
-    number: "01",
-    title: "Structural Steel Fabrication & Erection",
-    description:
-      "Industrial structural steel fabrication, assembly and on-site erection for industrial and infrastructure requirements.",
-  },
-  {
-    number: "02",
-    title: "Industrial Shed & Roofing",
-    description:
-      "Industrial shed fabrication, structural roofing and installation solutions for industrial facilities.",
-  },
-  {
-    number: "03",
-    title: "Piping Fabrication & Erection",
-    description:
-      "Industrial piping fabrication, installation and erection for plant and infrastructure requirements.",
-  },
-  {
-    number: "04",
-    title: "Plant Maintenance",
-    description:
-      "Industrial plant maintenance and operational support to help maintain efficient site operations.",
-  },
-  {
-    number: "05",
-    title: "Crane Maintenance & Technical Support",
-    description:
-      "Crane maintenance support, including skilled technicians for industrial maintenance requirements.",
-  },
-  {
-    number: "06",
-    title: "Painting & Coating",
-    description:
-      "Industrial painting, protective coating and surface finishing services.",
-  },
-  {
-    number: "07",
-    title: "Industrial Cleaning & Support",
-    description:
-      "Dust collector cleaning, powder cell cleaning and other industrial cleaning requirements.",
-  },
-  {
-    number: "08",
-    title: "Technical Manpower Supply",
-    description:
-      "Supply of skilled technical manpower, including experienced industrial personnel for site requirements.",
-  },
-  {
-    number: "09",
-    title: "Fitters & Helpers Supply",
-    description:
-      "Provision of fitters, helpers and supporting manpower for fabrication, erection and maintenance activities.",
-  },
-  {
-    number: "10",
-    title: "CGL-1 & CSD Manpower Support",
-    description:
-      "Technical manpower and site support for CGL-1 and CSD-related industrial requirements.",
-  },
-  {
-    number: "11",
-    title: "ARP Technical Manpower Support",
-    description:
-      "Technical manpower support for ARP-related industrial operations.",
-  },
-  {
-    number: "12",
-    title: "Telecommunication Tower Work",
-    description:
-      "Manpower and execution support for telecommunication tower-related work.",
-  },
-  {
-    number: "13",
-    title: "General Labour Supply",
-    description:
-      "General labour support for industrial projects, site activities and operational requirements.",
-  },
-];
-
-// =========================================================
 // GALLERY SERVICES - IMAGE BASED
-// Kept separate from the Services section.
 // =========================================================
 
 const galleryServices = [
@@ -250,6 +165,37 @@ const industryExperience = [
 export default async function Home() {
   const supabase = await createClient();
 
+  // =========================================================
+  // FETCH ACTIVE SERVICES FROM SUPABASE
+  // =========================================================
+
+  const { data: servicesData, error: servicesError } = await supabase
+    .from("services")
+    .select(
+      "id, title, description, work_details, image_path, display_order"
+    )
+    .eq("is_active", true)
+    .order("display_order", { ascending: true });
+
+  if (servicesError) {
+    console.error("Homepage services fetch error:", servicesError);
+  }
+
+  const homepageServices = (servicesData ?? []).map((service) => {
+    const { data } = supabase.storage
+      .from("service-images")
+      .getPublicUrl(service.image_path);
+
+    return {
+      ...service,
+      imageUrl: data.publicUrl,
+    };
+  });
+
+  // =========================================================
+  // FETCH PROJECTS
+  // =========================================================
+
   const { data: projectData, error: projectsError } = await supabase
     .from("projects")
     .select(`
@@ -294,7 +240,10 @@ export default async function Home() {
     };
   });
 
-  // Fetch photos uploaded through Admin > Manage Gallery.
+  // =========================================================
+  // FETCH GALLERY
+  // =========================================================
+
   const { data: uploadedGalleryData, error: galleryError } = await supabase
     .from("gallery_images")
     .select("id, storage_path, title, description, created_at")
@@ -303,11 +252,6 @@ export default async function Home() {
   if (galleryError) {
     console.error("Homepage gallery fetch error:", galleryError);
   }
-
-  // ============================================================
-  // ADMIN-UPLOADED GALLERY PHOTOS
-  // Latest uploaded photo appears first.
-  // ============================================================
 
   const uploadedGalleryItems: GalleryItem[] = (
     (uploadedGalleryData as UploadedGalleryImage[] | null) ?? []
@@ -328,9 +272,9 @@ export default async function Home() {
     };
   });
 
-  // ============================================================
+  // =========================================================
   // EXISTING STATIC GALLERY PHOTOS
-  // ============================================================
+  // =========================================================
 
   const staticGalleryItems: GalleryItem[] = galleryServices.map(
     (item) => ({
@@ -343,19 +287,14 @@ export default async function Home() {
     })
   );
 
-  // ============================================================
-  // COMBINE ALL PHOTOS
-  // UPLOADED PHOTOS FIRST, STATIC PHOTOS AFTERWARDS
-  // ============================================================
+  // =========================================================
+  // COMBINE ALL GALLERY PHOTOS
+  // =========================================================
 
   const combinedGalleryItems = [
     ...uploadedGalleryItems,
     ...staticGalleryItems,
   ];
-
-  // ============================================================
-  // AUTOMATIC CONTINUOUS NUMBERING
-  // ============================================================
 
   const galleryItems: GalleryItem[] = combinedGalleryItems.map(
     (item, index) => ({
@@ -363,6 +302,10 @@ export default async function Home() {
       number: String(index + 1).padStart(2, "0"),
     })
   );
+
+  // =========================================================
+  // PAGE RETURN
+  // =========================================================
 
   return (
     <main className="min-h-screen bg-white text-[#111111]">
@@ -379,7 +322,6 @@ export default async function Home() {
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_75%_45%,rgba(249,115,22,0.10),transparent_32%)]" />
 
         <div className="relative mx-auto grid w-full max-w-7xl gap-14 px-5 pb-16 pt-32 sm:px-6 lg:grid-cols-[1.05fr_0.95fr] lg:px-8 lg:pt-36">
-          {/* LEFT CONTENT */}
 
           <div className="flex flex-col justify-center">
             <div className="mb-6 flex items-center gap-3">
@@ -426,8 +368,6 @@ export default async function Home() {
               </a>
             </div>
 
-            {/* STATS */}
-
             <div className="mt-12 grid max-w-xl grid-cols-3 border-t border-black/10 pt-7">
               {stats.map((stat) => (
                 <div key={stat.label}>
@@ -458,8 +398,6 @@ export default async function Home() {
 
               <div className="absolute inset-0 bg-gradient-to-t from-black/20 via-transparent to-transparent" />
             </div>
-
-            {/* EXPERIENCE CARD */}
 
             <div className="animate-floating-card absolute bottom-4 left-2 z-10 border border-black/10 bg-white/95 p-5 shadow-xl backdrop-blur sm:bottom-8 sm:left-0 sm:p-6">
               <p className="text-xs uppercase tracking-widest text-gray-500">
@@ -537,8 +475,6 @@ export default async function Home() {
         <div className="pointer-events-none absolute -right-40 top-0 h-[500px] w-[500px] rounded-full bg-orange-500/10 blur-3xl" />
 
         <div className="relative mx-auto max-w-7xl px-5 py-20 sm:px-6 sm:py-24 lg:px-8">
-          {/* SECTION HEADER */}
-
           <div className="mx-auto max-w-5xl text-center">
             <div className="flex items-center justify-center gap-3">
               <span className="h-px w-10 bg-orange-500 sm:w-14" />
@@ -564,8 +500,6 @@ export default async function Home() {
               globally recognized organizations.
             </p>
           </div>
-
-          {/* COMPANY NAMES */}
 
           <div className="mx-auto mt-14 max-w-5xl">
             <div className="border-y border-white/10">
@@ -596,8 +530,6 @@ export default async function Home() {
             </div>
           </div>
 
-          {/* BOTTOM STATEMENT */}
-
           <div className="mt-12 border-t border-white/10 pt-8 text-center">
             <p className="text-xs font-bold uppercase tracking-[0.2em] text-orange-500">
               Industrial Capability
@@ -613,69 +545,56 @@ export default async function Home() {
       </section>
 
       {/* ========================================================= */}
-      {/* SERVICES */}
+      {/* SERVICES - DYNAMIC 3D FLIP CARDS */}
       {/* ========================================================= */}
 
-      <section id="services" className="scroll-mt-24 bg-white">
+      <section
+        id="services"
+        className="scroll-mt-24 border-t border-black/10 bg-[#F7F7F5]"
+      >
         <div className="mx-auto max-w-7xl px-5 py-20 sm:px-6 sm:py-24 lg:px-8">
-          {/* SECTION HEADER */}
+          <div className="flex flex-col justify-between gap-6 border-b border-black/10 pb-8 sm:flex-row sm:items-end">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-[0.25em] text-orange-500">
+                Our Capabilities
+              </p>
 
-          <div className="max-w-3xl">
-            <p className="text-xs font-bold uppercase tracking-[0.25em] text-orange-500 sm:text-sm">
-              Our Capabilities
-            </p>
+              <h2 className="mt-4 text-4xl font-black tracking-tight sm:text-5xl">
+                What We Do
+              </h2>
 
-            <h2 className="mt-4 text-4xl font-black tracking-tight sm:text-5xl">
-              What We Do
-            </h2>
-
-            <p className="mt-5 max-w-2xl text-base leading-7 text-gray-600 sm:text-lg">
-              Comprehensive industrial services covering fabrication,
-              erection, maintenance, technical manpower and complete
-              industrial site support.
-            </p>
+              <p className="mt-5 max-w-2xl text-base leading-7 text-gray-600">
+                Comprehensive fabrication, erection, maintenance and
+                industrial support solutions delivered according to your
+                project requirements. Explore each service to learn more.
+              </p>
+            </div>
           </div>
 
-          {/* SERVICES GRID */}
+          {homepageServices.length > 0 ? (
+            <div className="mt-12 grid items-stretch gap-7 sm:grid-cols-2 lg:grid-cols-3">
+              {homepageServices.map((service, index) => (
+                <ServiceFlipCard
+                  key={service.id}
+                  number={String(index + 1).padStart(2, "0")}
+                  title={service.title}
+                  description={service.description ?? ""}
+                  workDetails={service.work_details ?? ""}
+                  imageUrl={service.imageUrl}
+                />
+              ))}
+            </div>
+          ) : (
+            <div className="mt-12 rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center">
+              <h3 className="text-xl font-bold text-slate-900">
+                Our services are being updated.
+              </h3>
 
-          <div className="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {services.map((service) => (
-              <article
-                key={service.number}
-                className="group relative flex min-h-[230px] flex-col justify-between overflow-hidden border border-black/10 bg-white p-7 transition-all duration-300 hover:-translate-y-1 hover:border-orange-500/50 hover:bg-[#F7F7F5] hover:shadow-xl sm:p-8"
-              >
-                {/* NUMBER AND ARROW */}
-
-                <div className="flex items-center justify-between">
-                  <span className="text-sm font-black tracking-widest text-orange-500">
-                    {service.number}
-                  </span>
-
-                  <span className="text-xl text-gray-400 transition-all duration-300 group-hover:translate-x-1 group-hover:-translate-y-1 group-hover:text-orange-500">
-                    ↗
-                  </span>
-                </div>
-
-                {/* SERVICE CONTENT */}
-
-                <div className="mt-12">
-                  <h3 className="text-xl font-bold leading-7 text-[#111111] sm:text-2xl">
-                    {service.title}
-                  </h3>
-
-                  <p className="mt-4 text-sm leading-7 text-gray-600">
-                    {service.description}
-                  </p>
-                </div>
-
-                {/* BOTTOM ACCENT */}
-
-                <div className="absolute bottom-0 left-0 h-1 w-0 bg-orange-500 transition-all duration-300 group-hover:w-full" />
-              </article>
-            ))}
-          </div>
-
-          {/* BOTTOM CTA */}
+              <p className="mt-3 text-sm text-slate-500">
+                Contact us to discuss your industrial requirements.
+              </p>
+            </div>
+          )}
 
           <div className="mt-12 flex flex-col items-center justify-between gap-5 border-t border-black/10 pt-8 sm:flex-row">
             <p className="text-sm text-gray-500">
@@ -686,9 +605,10 @@ export default async function Home() {
               href={whatsappLink}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center rounded-full bg-orange-500 px-7 py-3.5 text-sm font-bold text-black transition hover:bg-orange-400"
+              className="inline-flex items-center gap-2 rounded-full bg-orange-500 px-7 py-3.5 text-sm font-bold text-black transition hover:bg-orange-400"
             >
-              Discuss Your Requirement →
+              Discuss Your Requirement
+              <ArrowRight size={17} />
             </a>
           </div>
         </div>
@@ -867,6 +787,7 @@ export default async function Home() {
               <p className="text-lg font-bold text-slate-800">
                 Projects will be displayed here soon.
               </p>
+
               <p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-slate-500">
                 Completed projects added through the Admin Panel will appear
                 here automatically.
@@ -902,8 +823,6 @@ export default async function Home() {
               maintenance and industrial support work.
             </p>
           </div>
-
-          {/* GALLERY IMAGES */}
 
           <div className="mt-12 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {galleryItems.map((item) => (

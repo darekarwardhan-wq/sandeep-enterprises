@@ -8,6 +8,7 @@ import LogoutButton from "./LogoutButton";
 const links = [
   { name: "Dashboard", href: "/admin/dashboard" },
   { name: "Projects", href: "/admin/projects" },
+  { name: "Services", href: "/admin/services" },
   { name: "Public Website", href: "/" },
 ];
 

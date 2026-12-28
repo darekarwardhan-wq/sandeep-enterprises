@@ -1,177 +1,8 @@
-import Navbar from "../../components/Navbar";
-import Footer from "../../components/Footer";
-import WhatsAppButton from "../../components/WhatsAppButton";
-
-const services = [
-  {
-    number: "01",
-    title: "Structural Steel Fabrication",
-    short: "Structural steel solutions built around your project requirements.",
-    description:
-      "We undertake structural steel fabrication for industrial, commercial and other applications. Fabrication is carried out according to project requirements, dimensions and site conditions.",
-    applications: [
-      "Industrial structures",
-      "Structural frames",
-      "Steel supports",
-      "Columns and beams",
-      "Custom structural components",
-    ],
-  },
-  {
-    number: "02",
-    title: "Industrial Shed Fabrication",
-    short: "Fabrication solutions for industrial sheds and warehouses.",
-    description:
-      "Complete fabrication work for industrial sheds, warehouse structures and similar steel buildings, from individual components to complete structural requirements.",
-    applications: [
-      "Industrial sheds",
-      "Warehouse structures",
-      "Roof structures",
-      "Supporting frames",
-      "Custom shed requirements",
-    ],
-  },
-  {
-    number: "03",
-    title: "Steel Erection",
-    short: "On-site erection and installation of fabricated structures.",
-    description:
-      "We provide on-site steel erection services for fabricated structures, with experienced manpower and practical execution based on site conditions.",
-    applications: [
-      "Structural erection",
-      "Industrial shed erection",
-      "Steel frame installation",
-      "Equipment support erection",
-      "On-site assembly",
-    ],
-  },
-  {
-    number: "04",
-    title: "Mild Steel Fabrication",
-    short: "Custom MS fabrication for industrial and commercial requirements.",
-    description:
-      "Mild steel fabrication work for customized requirements, including structural components, frames, supports and other fabricated products.",
-    applications: [
-      "MS frames",
-      "MS supports",
-      "Custom structures",
-      "Industrial components",
-      "Commercial fabrication",
-    ],
-  },
-  {
-    number: "05",
-    title: "Staircases & Handrails",
-    short: "Steel staircases, ladders, handrails and access structures.",
-    description:
-      "Fabrication and installation of steel staircases, handrails, ladders and access structures designed according to project and site requirements.",
-    applications: [
-      "Industrial staircases",
-      "Steel ladders",
-      "Handrails",
-      "Safety railings",
-      "Access structures",
-    ],
-  },
-  {
-    number: "06",
-    title: "Platforms & Walkways",
-    short: "Industrial platforms, walkways and supporting structures.",
-    description:
-      "Fabrication of platforms, walkways and supporting structures used in industrial environments and customized applications.",
-    applications: [
-      "Industrial platforms",
-      "Walkways",
-      "Maintenance platforms",
-      "Equipment platforms",
-      "Supporting structures",
-    ],
-  },
-  {
-    number: "07",
-    title: "Machinery Structures",
-    short: "Steel structures and supports for machinery and equipment.",
-    description:
-      "Customized steel structures, frames and supports designed around machinery, equipment and industrial installation requirements.",
-    applications: [
-      "Machine supports",
-      "Equipment frames",
-      "Machine platforms",
-      "Structural supports",
-      "Custom steel frames",
-    ],
-  },
-  {
-    number: "08",
-    title: "Repair & Modification",
-    short: "Repair, modification and strengthening of existing structures.",
-    description:
-      "We undertake structural repair, modification, alteration and strengthening work for existing steel structures according to site requirements.",
-    applications: [
-      "Structural repairs",
-      "Steel modifications",
-      "Strengthening work",
-      "Alteration work",
-      "Replacement components",
-    ],
-  },
-  {
-    number: "09",
-    title: "Custom Fabrication",
-    short: "Fabrication for requirements that need a customized solution.",
-    description:
-      "Every project can have different requirements. We undertake customized fabrication work based on drawings, measurements, designs and site conditions.",
-    applications: [
-      "Custom steel work",
-      "Special structures",
-      "Fabricated components",
-      "Project-specific solutions",
-      "Site-based requirements",
-    ],
-  },
-  {
-    number: "10",
-    title: "On-Site Fabrication",
-    short: "Fabrication and modification work at the project site.",
-    description:
-      "For projects where fabrication needs to be carried out at the site, we can undertake on-site fabrication and associated work according to project requirements.",
-    applications: [
-      "Site fabrication",
-      "Modification work",
-      "Assembly work",
-      "On-site structural work",
-      "Project-specific fabrication",
-    ],
-  },
-  {
-    number: "11",
-    title: "Welding & Assembly",
-    short: "Welding, joining and assembly for fabricated structures.",
-    description:
-      "Welding and assembly work as part of fabrication and structural projects, carried out according to the requirements of the particular application.",
-    applications: [
-      "Structural welding",
-      "Component assembly",
-      "Steel joining",
-      "Fabricated assemblies",
-      "Site assembly",
-    ],
-  },
-  {
-    number: "12",
-    title: "Installation & Support",
-    short: "Practical installation support from fabrication to completion.",
-    description:
-      "We can support projects through fabrication, transportation coordination, erection and installation requirements depending on the scope of work.",
-    applications: [
-      "Installation support",
-      "Erection assistance",
-      "Site coordination",
-      "Assembly support",
-      "Project completion work",
-    ],
-  },
-];
+import Navbar from "@/components/Navbar";
+import Footer from "@/components/Footer";
+import WhatsAppButton from "@/components/WhatsAppButton";
+import ServiceFlipCard from "@/components/ServiceFlipCard";
+import { createClient } from "@/lib/supabase/server";
 
 const whatsappNumber = "919822193954";
 
@@ -181,25 +12,35 @@ const whatsappMessage = encodeURIComponent(
 
 const whatsappLink = `https://wa.me/${whatsappNumber}?text=${whatsappMessage}`;
 
-export default function ServicesPage() {
+export default async function ServicesPage() {
+  const supabase = await createClient();
+
+  const { data: services, error } = await supabase
+    .from("services")
+    .select(
+      "id, title, description, image_path, work_details, display_order"
+    )
+    .eq("is_active", true)
+    .order("display_order", { ascending: true });
+
+  if (error) {
+    console.error("Unable to fetch services:", error);
+  }
+
+  const activeServices = services ?? [];
+
   return (
     <main className="min-h-screen bg-white text-[#111111]">
       <Navbar />
 
-      {/* ========================================================= */}
       {/* PAGE HERO */}
-      {/* ========================================================= */}
 
       <section className="relative overflow-hidden border-b border-black/10 pt-32 sm:pt-36">
-        {/* Orange background glow */}
         <div className="absolute right-0 top-0 h-full w-1/2 bg-[radial-gradient(circle_at_70%_40%,rgba(249,115,22,0.10),transparent_42%)]" />
 
-        {/* Decorative industrial lines */}
         <div className="absolute right-20 top-28 hidden h-80 w-px rotate-12 bg-orange-500/20 lg:block" />
 
         <div className="absolute right-40 top-40 hidden h-64 w-px -rotate-12 bg-black/10 lg:block" />
-
-        <div className="absolute right-10 top-72 hidden h-1 w-72 rotate-12 bg-orange-500/20 lg:block" />
 
         <div className="relative mx-auto max-w-7xl px-5 py-20 sm:px-6 sm:py-24 lg:px-8">
           <div className="max-w-4xl">
@@ -218,8 +59,8 @@ export default function ServicesPage() {
             </h1>
 
             <p className="mt-8 max-w-2xl text-base leading-8 text-gray-600 sm:text-lg">
-              Comprehensive fabrication and erection solutions for industrial,
-              commercial and customized requirements.
+              Comprehensive fabrication and erection solutions for
+              industrial, commercial and customized requirements.
             </p>
 
             <div className="mt-6 flex flex-wrap gap-3">
@@ -235,9 +76,7 @@ export default function ServicesPage() {
         </div>
       </section>
 
-      {/* ========================================================= */}
       {/* SERVICES INTRO */}
-      {/* ========================================================= */}
 
       <section className="bg-white">
         <div className="mx-auto max-w-7xl px-5 py-16 sm:px-6 lg:px-8">
@@ -253,93 +92,51 @@ export default function ServicesPage() {
             </div>
 
             <p className="max-w-md text-sm leading-6 text-gray-500">
-              From structural fabrication to on-site erection and
-              modifications, our services cover a broad range of steel work.
+              Explore our fabrication, erection and industrial services.
+              Discover the work included in each service.
             </p>
           </div>
         </div>
       </section>
 
-      {/* ========================================================= */}
-      {/* SERVICES LIST */}
-      {/* ========================================================= */}
+      {/* DYNAMIC SERVICES */}
 
       <section className="bg-[#F7F7F5]">
         <div className="mx-auto max-w-7xl px-5 py-16 sm:px-6 sm:py-20 lg:px-8">
-          <div className="grid gap-5 lg:grid-cols-2">
-            {services.map((service) => (
-              <article
-                key={service.number}
-                className="group border border-black/10 bg-white p-7 transition duration-300 hover:-translate-y-1 hover:border-orange-500/40 hover:shadow-lg sm:p-8"
-              >
-                {/* TOP */}
-                <div className="flex items-start justify-between">
-                  <span className="text-sm font-black text-orange-500">
-                    {service.number}
-                  </span>
+          {activeServices.length > 0 ? (
+            <div className="grid gap-7 sm:grid-cols-2 lg:grid-cols-3">
+              {activeServices.map((service, index) => {
+                const { data } = supabase.storage
+                  .from("service-images")
+                  .getPublicUrl(service.image_path);
 
-                  <span className="text-2xl text-gray-300 transition duration-300 group-hover:text-orange-500">
-                    ↗
-                  </span>
-                </div>
+                return (
+                  <ServiceFlipCard
+                    key={service.id}
+                    number={String(index + 1).padStart(2, "0")}
+                    title={service.title}
+                    description={service.description}
+                    workDetails={service.work_details ?? ""}
+                    imageUrl={data.publicUrl}
+                  />
+                );
+              })}
+            </div>
+          ) : (
+            <div className="border border-black/10 bg-white px-6 py-16 text-center">
+              <h3 className="text-xl font-bold">
+                Our services are being updated.
+              </h3>
 
-                {/* TITLE */}
-                <h2 className="mt-10 text-2xl font-black leading-tight sm:text-3xl">
-                  {service.title}
-                </h2>
-
-                {/* SHORT DESCRIPTION */}
-                <p className="mt-4 text-base font-semibold leading-7 text-gray-800">
-                  {service.short}
-                </p>
-
-                {/* DESCRIPTION */}
-                <p className="mt-4 text-sm leading-7 text-gray-600">
-                  {service.description}
-                </p>
-
-                {/* APPLICATIONS */}
-                <div className="mt-7 border-t border-black/10 pt-6">
-                  <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-gray-400">
-                    Typical Applications
-                  </p>
-
-                  <div className="mt-4 flex flex-wrap gap-2">
-                    {service.applications.map((application) => (
-                      <span
-                        key={application}
-                        className="border border-black/10 bg-gray-50 px-3 py-1.5 text-xs font-medium text-gray-600 transition group-hover:border-orange-500/20 group-hover:bg-orange-50"
-                      >
-                        {application}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-
-                {/* ENQUIRY */}
-                <div className="mt-7 flex items-center justify-between border-t border-black/10 pt-5">
-                  <span className="text-xs text-gray-400">
-                    Discuss this service
-                  </span>
-
-                  <a
-                    href={whatsappLink}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-xs font-bold text-orange-500 transition hover:text-orange-600"
-                  >
-                    Enquire →
-                  </a>
-                </div>
-              </article>
-            ))}
-          </div>
+              <p className="mt-3 text-sm text-gray-500">
+                Please contact us for information about our services.
+              </p>
+            </div>
+          )}
         </div>
       </section>
 
-      {/* ========================================================= */}
       {/* PROCESS */}
-      {/* ========================================================= */}
 
       <section className="bg-white">
         <div className="mx-auto max-w-7xl px-5 py-20 sm:px-6 sm:py-24 lg:px-8">
@@ -356,9 +153,9 @@ export default function ServicesPage() {
               </h2>
 
               <p className="mt-5 max-w-md leading-7 text-gray-600">
-                Every project can have different requirements. We discuss the
-                work, understand the site and then plan the fabrication or
-                erection scope accordingly.
+                Every project can have different requirements. We discuss
+                the work, understand the site and then plan the fabrication
+                or erection scope accordingly.
               </p>
             </div>
 
@@ -407,9 +204,7 @@ export default function ServicesPage() {
         </div>
       </section>
 
-      {/* ========================================================= */}
       {/* CTA */}
-      {/* ========================================================= */}
 
       <section className="bg-orange-500 text-black">
         <div className="mx-auto max-w-7xl px-5 py-16 sm:px-6 sm:py-20 lg:px-8">
@@ -450,16 +245,7 @@ export default function ServicesPage() {
         </div>
       </section>
 
-      {/* ========================================================= */}
-      {/* FOOTER */}
-      {/* ========================================================= */}
-
       <Footer />
-
-      {/* ========================================================= */}
-      {/* FLOATING WHATSAPP */}
-      {/* ========================================================= */}
-
       <WhatsAppButton />
     </main>
   );

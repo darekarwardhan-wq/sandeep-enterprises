@@ -14,6 +14,7 @@ import {
   Images,
   ArrowUpRight,
   ExternalLink,
+  Wrench,
 } from "lucide-react";
 
 import LogoutButton from "./LogoutButton";
@@ -71,6 +72,7 @@ export default function AdminSidebar() {
 
   const projectsActive = pathname.startsWith("/admin/projects");
   const galleryActive = pathname.startsWith("/admin/gallery");
+  const servicesActive = pathname.startsWith("/admin/services");
 
   return (
     <aside className="sticky top-0 hidden h-screen w-[276px] shrink-0 border-r border-slate-200/80 bg-white lg:flex lg:flex-col">
@@ -219,6 +221,27 @@ export default function AdminSidebar() {
 
               <span>Manage Projects</span>
             </Link>
+
+            {/* Manage Services */}
+<Link
+  href="/admin/services"
+  className={`group flex items-center gap-3 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors ${
+    servicesActive
+      ? "bg-orange-50 text-orange-700"
+      : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+  }`}
+>
+  <Wrench
+    className={`h-4 w-4 shrink-0 ${
+      servicesActive
+        ? "text-orange-500"
+        : "text-slate-400 group-hover:text-slate-500"
+    }`}
+    strokeWidth={2}
+  />
+
+  <span>Manage Services</span>
+</Link>
 
             {/* Manage Gallery */}
             <Link
